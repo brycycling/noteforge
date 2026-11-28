@@ -364,7 +364,7 @@ Family interested in potential trial of donepezil. Could also consider SSRI if o
 /* ---------- state ---------- */
 const db=store.get(LS,localStorage)||store.get('notedesk.v1',localStorage)||{};
 if(!Array.isArray(db.library))db.library=seedLib();
-db.settings=Object.assign({predict:true,maxWords:6,learn:true,headings:true,pron:'she'},db.settings||{});
+db.settings=Object.assign({predict:true,maxWords:6,learn:true,headings:true,pron:'she',theme:'system'},db.settings||{});
 if(!db.settings.learnTyped){db.settings.learn=true;db.settings.learnTyped=true}
 db.training=db.training||'';db.learned=db.learned||'';db.msePresets=db.msePresets||{};db.dxUsed=db.dxUsed||{};
 let persistT;const persist=()=>{clearTimeout(persistT);persistT=setTimeout(()=>store.set(LS,db,localStorage),250)};
@@ -782,6 +782,7 @@ function drawStats(){const t=$('#pp-tok');if(!t)return;t.textContent=Model.size.
 function renderOptions(){const root=$('#v-options');const S=db.settings;
   root.innerHTML=`<div class="grid2"><section class="card"><header><h3>Defaults</h3></header><div class="body" style="display:grid;gap:12px">
    <label><span class="fl">Pronouns for a new patient</span><select id="op-pron">${['she','he','they'].map(p=>`<option value="${p}"${S.pron===p?' selected':''}>${cap(p)}</option>`).join('')}</select></label>
+   <label><span class="fl">Appearance</span><div class="seg" id="op-theme" role="group" aria-label="Appearance">${[['system','Match system'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button type="button" data-v="${v}"${S.theme===v?' class="on"':''}>${l}</button>`).join('')}</div></label>
    <label class="check"><input type="checkbox" id="op-head"${S.headings?' checked':''}> Include section headings in “Copy whole note”</label>
    <p class="muted small" style="margin:0">Section Copy buttons never include headings, so text drops straight into the matching spot in your Cerner template.</p></div></section>
    <section class="card"><header><h3>Privacy</h3></header><div class="body"><p style="margin-top:0">NoteForge runs only in this browser. Your phrase library, presets and training text are saved here. The note you are writing is kept only until this tab closes or you press <b>New patient</b>.</p><p class="muted small">Library and presets do not move between computers by themselves: use Export and Import.</p><button type="button" class="btn quiet" id="op-wipe">Erase all NoteForge data in this browser</button></div></section></div>
@@ -793,8 +794,11 @@ function renderOptions(){const root=$('#v-options');const S=db.settings;
    <tr><td><kbd>→</kbd> at the end of a line</td><td>Accept one word of the suggestion</td></tr>
    <tr><td><kbd>Esc</kbd></td><td>Hide the suggestion or the phrase list</td></tr></table></div></section>`;
   $('#op-pron').onchange=e=>{S.pron=e.target.value;persist()};
+  $('#op-theme').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.theme=b.dataset.v;persist();applyTheme();$$('#op-theme button').forEach(x=>x.classList.toggle('on',x===b))};
   $('#op-head').onchange=e=>{S.headings=e.target.checked;persist()};
   armed($('#op-wipe'),()=>{try{localStorage.removeItem(LS);sessionStorage.removeItem(SS)}catch(e){}location.reload()})}
+
+function applyTheme(){const t=db.settings.theme;if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme}
 
 /* ---------- routing ---------- */
 const VIEWS=['progress','consult','library','prediction','options'];
@@ -805,7 +809,7 @@ function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.sl
   requestAnimationFrame(()=>editors.forEach(e=>e.ta.isConnected&&e.autosize()))}
 addEventListener('hashchange',route);
 
-makeLists();buildModel();renderNotes();route();
+applyTheme();makeLists();buildModel();renderNotes();route();
 }
 </script>
 </body>
