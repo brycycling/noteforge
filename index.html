@@ -152,7 +152,7 @@ code{font-size:13px;background:var(--zone);padding:1px 5px;border-radius:4px;ove
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 footer{text-align:center;color:var(--mut);font-size:13px;padding:10px 0 28px}
 .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
-.side{display:none}
+.side{display:none}.rsz{display:none}
 .notewrap{display:flex;flex-direction:column;gap:14px}
 .notebox{border:1px solid var(--line);border-radius:12px;padding:12px 14px 14px;background:var(--bg)}
 .nbhead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px}.nbhead h3{font-size:17px}
@@ -165,14 +165,19 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:10px 0 28px}
 .mid:empty{display:none}
 .outslot>.outhead:first-child{margin-top:0}
 @media(min-width:1100px){
- .notewrap{display:grid;gap:22px;align-items:start}
+ .notewrap{display:grid;gap:0;align-items:start}
  .side{display:flex;flex-direction:column;gap:2px;position:sticky;top:130px}
  .sidecap{font:600 13px "Space Grotesk",sans-serif;color:var(--mut);padding:0 12px 6px}
  .side a{color:var(--ink);text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px;border-left:3px solid transparent}
  .side a:hover{background:var(--zone)}
  .side a.on{background:var(--zone);border-left-color:var(--acc);font-weight:600}
  .notecol>.jump{display:none}
- .notewrap{grid-template-columns:160px minmax(0,1fr) minmax(0,1fr)}
+ .notewrap{grid-template-columns:var(--sidew,160px) 22px minmax(320px,1fr) 22px var(--notew,minmax(320px,1fr))}
+ .rsz{display:block;align-self:stretch;cursor:col-resize;position:relative;touch-action:none}
+ .rsz::after{content:'';position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;border-radius:2px;background:transparent;transition:background .15s}
+ .rsz:hover::after,.rsz.drag::after,.rsz:focus-visible::after{background:var(--acc)}
+ .rsz:focus-visible{outline:none}
+ body.resizing{cursor:col-resize;user-select:none}
  .notebox{position:sticky;top:124px}
  .ed.fixed{height:calc(100vh - 380px);min-height:300px}
  .notecol .mline{grid-template-columns:120px minmax(0,1fr)}
@@ -795,9 +800,22 @@ const colSet=()=>new Set(db.settings.collapsed||[]);
 function renderNote(){const view='note',root=$('#v-note'),T=curT(),cfg=T.sections.map((x,n)=>({...x,k:'s'+n}));
   const opts=allT().map(t=>`<option value="${esc(t.id)}"${t.id===T.id?' selected':''}>${esc(t.name)}</option>`).join('');
   const links=cfg.filter(x=>x.type!=='cerner'&&x.type!=='text').map(s=>`<a href="#note" data-to="${s.k}">${esc(s.h)}</a>`).join('');
-  root.innerHTML=`<div class="notewrap"><nav class="side" aria-label="Sections"><div class="tsel"><span class="sidecap" style="padding:0">Template</span><select class="tpick" aria-label="Template">${opts}</select><a href="#templates">Edit templates</a></div>${links}<div class="colall"><button type="button" class="link small" data-c="1">Collapse all</button><button type="button" class="link small" data-c="0">Expand all</button></div></nav><div class="notecol"><div class="tmpl-top"><span class="muted small">Template</span><select class="tpick" aria-label="Template">${opts}</select><a class="small" href="#templates">Edit</a></div><nav class="jump scroll" aria-label="Sections">${links}</nav>`+
+  root.innerHTML=`<div class="notewrap"><nav class="side" aria-label="Sections"><div class="tsel"><span class="sidecap" style="padding:0">Template</span><select class="tpick" aria-label="Template">${opts}</select><a href="#templates">Edit templates</a></div>${links}<div class="colall"><button type="button" class="link small" data-c="1">Collapse all</button><button type="button" class="link small" data-c="0">Expand all</button></div></nav><div class="rsz" data-r="side" role="separator" aria-orientation="vertical" aria-label="Resize section list" tabindex="0" title="Drag to resize · double-click to reset"></div><div class="notecol"><div class="tmpl-top"><span class="muted small">Template</span><select class="tpick" aria-label="Template">${opts}</select><a class="small" href="#templates">Edit</a></div><nav class="jump scroll" aria-label="Sections">${links}</nav>`+
    cfg.map(s=>s.type==='text'?'':s.type==='cerner'?`<div class="cerner">${esc(s.h)}</div>`:`<section class="card${colSet().has(s.h)?' collapsed':''}" data-k="${s.k}" data-h="${esc(s.h)}"><header class="tog" role="button" tabindex="0" aria-expanded="${!colSet().has(s.h)}"><h3>${esc(s.h)}</h3><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></header><div class="body"></div></section>`).join('')+
-   `</div><aside class="notebox" aria-label="Note"><div class="nbhead"><h3>Note</h3><span class="muted small">Each section goes in its place in the template</span></div><div class="nbed"></div><div class="acts"><button type="button" class="btn quiet nclr">Clear</button><button type="button" class="btn pri ncp">Copy</button></div></aside></div>`;
+   `</div><div class="rsz" data-r="note" role="separator" aria-orientation="vertical" aria-label="Resize note column" tabindex="0" title="Drag to resize · double-click to reset"></div><aside class="notebox" aria-label="Note"><div class="nbhead"><h3>Note</h3><span class="muted small">Each section goes in its place in the template</span></div><div class="nbed"></div><div class="acts"><button type="button" class="btn quiet nclr">Clear</button><button type="button" class="btn pri ncp">Copy</button></div></aside></div>`;
+  const wrap=$('.notewrap',root);const cols=db.settings.cols||(db.settings.cols={});
+  const applyCols=()=>{cols.side?wrap.style.setProperty('--sidew',cols.side+'px'):wrap.style.removeProperty('--sidew');cols.note?wrap.style.setProperty('--notew',cols.note+'px'):wrap.style.removeProperty('--notew');editors.forEach(e=>e.ta.isConnected&&e.autosize())};
+  const clampCols=()=>{const W=wrap.clientWidth;if(cols.side)cols.side=Math.max(120,Math.min(360,cols.side));if(cols.note)cols.note=Math.max(320,Math.min(W-(cols.side||160)-44-320,cols.note))};
+  applyCols();
+  $$('.rsz',root).forEach(h=>{const which=h.dataset.r;
+    h.addEventListener('pointerdown',e=>{e.preventDefault();h.setPointerCapture(e.pointerId);h.classList.add('drag');document.body.classList.add('resizing');
+      const r=wrap.getBoundingClientRect();
+      const mv=ev=>{if(which==='side')cols.side=Math.round(ev.clientX-r.left-11);else cols.note=Math.round(r.right-ev.clientX-11);clampCols();applyCols()};
+      const up=()=>{h.classList.remove('drag');document.body.classList.remove('resizing');h.removeEventListener('pointermove',mv);h.removeEventListener('pointerup',up);h.removeEventListener('pointercancel',up);persist()};
+      h.addEventListener('pointermove',mv);h.addEventListener('pointerup',up);h.addEventListener('pointercancel',up)});
+    h.addEventListener('dblclick',()=>{delete cols[which];applyCols();persist()});
+    h.addEventListener('keydown',e=>{if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;e.preventDefault();const d=(e.key==='ArrowRight'?1:-1)*24;
+      if(which==='side')cols.side=(cols.side||$('.side',root).getBoundingClientRect().width)+d;else cols.note=(cols.note||$('.notebox',root).getBoundingClientRect().width)-d;clampCols();applyCols();persist()})});
   $$('.tpick',root).forEach(sel=>sel.onchange=()=>{db.settings.template=sel.value;persist();renderNotes()});
   const setCol=(card,c)=>{card.classList.toggle('collapsed',c);$('.tog',card).setAttribute('aria-expanded',!c);const S=colSet();c?S.add(card.dataset.h):S.delete(card.dataset.h);db.settings.collapsed=[...S];persist();if(!c)requestAnimationFrame(()=>editors.forEach(e=>e.ta.isConnected&&e.autosize()))};
   $$('.card .tog',root).forEach(h=>{const card=h.closest('.card');h.onclick=()=>setCol(card,!card.classList.contains('collapsed'));h.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();h.click()}}});
