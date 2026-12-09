@@ -7,7 +7,7 @@ Open `index.html` in a browser. Nothing is sent anywhere: the phrase library, pr
 ## Features
 
 - **Dotphrases**: type `.` plus a shortcut and space (e.g. `.dsi `), or type `.` to search the library. Phrases support `***` blanks (Tab/F2 to jump), `{a|b|c}` pick lists, pronoun tokens (`{she} {her} {him} {herself}`) and `{date}`.
-- **Text prediction**: local word n-gram model trained on your writing style, your library, pasted training text and what you type in note sections. Tab accepts, → accepts one word, Esc hides.
+- **Text prediction**: local word n-gram model trained on your writing style, your library, pasted training text and what you type in note sections. Tab accepts, → accepts one word, Esc hides. On a phone or tablet, tap the Accept button that appears under the suggestion.
 - **MSE writer**: clickable options in a five-line MSE format, with built-in and saved presets.
 - **Impression / diagnosis writer**: diagnosis rows with qualifier, specifier and status (`Diagnosis - status`), plus a summary line.
 - **Consult impression writer**: assembles the identifying line, presentation, assessment (can be filled from the MSE), collateral, clinical picture, differential and risk statement.

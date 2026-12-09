@@ -91,6 +91,8 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .ed .mirror{position:absolute;inset:0;color:transparent;pointer-events:none;overflow:hidden}
 .ed.one textarea{min-height:40px}
 .mk{color:var(--ghost)}
+#accept{position:absolute;z-index:45;border:0;border-radius:999px;background:var(--acc);color:var(--accink);font:600 14px Inter,sans-serif;padding:0 14px;min-height:34px;box-shadow:0 4px 12px rgba(0,0,0,.2);cursor:pointer}
+#accept[hidden]{display:none}
 #pop{position:absolute;z-index:50;width:min(380px,92vw);background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:4px;max-height:320px;overflow:auto}
 .pi{padding:7px 10px;border-radius:7px;cursor:pointer;display:grid;grid-template-columns:auto 1fr;gap:0 10px}
 .pi b{font:600 14px "Space Grotesk",sans-serif;color:var(--acc)}
@@ -207,6 +209,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:10px 0 28px}
 </main>
 <footer>Everything stays in this browser. Nothing is sent anywhere. · © Bryan Chow 2026</footer>
 <div id="pop" hidden role="listbox"></div>
+<button type="button" id="accept" hidden aria-label="Accept suggestion">Accept ›</button>
 <div id="modal" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="lists"></div>
@@ -503,6 +506,13 @@ const pop={open:false,ed:null,items:[],i:0,start:0,end:0};
 const popEl=$('#pop');
 function closePop(){pop.open=false;popEl.hidden=true;pop.ed=null}
 function drawPop(){popEl.innerHTML=pop.items.map((e,i)=>`<div class="pi${i===pop.i?' on':''}" data-i="${i}" role="option"><b>.${esc(e.trigger)}</b><span>${esc(e.title)}</span><small>${esc(fill(e.body).replace(/\n/g,' ↵ '))}</small></div>`).join('');popEl.hidden=false;placePop();const on=$('.pi.on',popEl);if(on)on.scrollIntoView({block:'nearest'})}
+const coarse=matchMedia('(pointer: coarse)');const accBtn=$('#accept');let accEd=null;
+function placeAccept(ed){if(!coarse.matches)return;if(!ed.ghost||document.activeElement!==ed.ta){if(accEd===ed){accBtn.hidden=true;accEd=null}return}
+  const r=$('.mk',ed.mirror).getBoundingClientRect();accEd=ed;accBtn.hidden=false;
+  accBtn.style.left=Math.max(8,Math.min(r.left,innerWidth-110))+scrollX+'px';accBtn.style.top=r.bottom+scrollY+6+'px'}
+const acceptNow=e=>{e.preventDefault();const ed=accEd;if(!ed||!ed.ghost)return;const p=ed.ta.selectionStart;insertAt(ed,p,p,ed.ghost)};
+accBtn.addEventListener('pointerdown',acceptNow);accBtn.addEventListener('mousedown',e=>e.preventDefault());
+document.addEventListener('scroll',()=>{if(accEd)placeAccept(accEd)},true);
 function placePop(){if(!pop.ed)return;const mk=$('.mk',pop.ed.mirror);if(!mk)return;const r=mk.getBoundingClientRect();popEl.style.left=Math.max(8,Math.min(r.left,innerWidth-400))+scrollX+'px';popEl.style.top=r.bottom+scrollY+4+'px'}
 popEl.addEventListener('mousedown',e=>{const p=e.target.closest('.pi');if(!p)return;e.preventDefault();pickPop(+p.dataset.i)});
 function pickPop(i){const{ed,start,end}=pop;const ent=pop.items[i];closePop();if(ent)expand(ed,ent,start,end)}
@@ -539,7 +549,7 @@ function Editor(host,o={}){
     if(db.settings.predict&&!ed.suppress&&document.activeElement===ta&&p===ta.selectionEnd&&!(pop.open&&pop.ed===ed)){const nx=v[p];if(nx===undefined||nx==='\n')g=Model.predict(v.slice(0,p))}
     ed.ghost=g;ed.mirror.innerHTML=esc(v.slice(0,p))+'<span class="mk">'+esc(g)+'</span>'+esc(v.slice(p))+'​';
     if(ed.fixed&&document.activeElement===ta){const mk=$('.mk',ed.mirror),t=mk.offsetTop,h=mk.offsetHeight||24;if(t<box.scrollTop)box.scrollTop=t-8;else if(t+h>box.scrollTop+box.clientHeight)box.scrollTop=t+h-box.clientHeight+8}
-    if(pop.open&&pop.ed===ed)drawPop()};
+    if(pop.open&&pop.ed===ed)drawPop();placeAccept(ed)};
   const after=fire=>{ed.autosize();ed.paint();if(fire&&ed.onChange)ed.onChange(ta.value)};
   ed.changed=()=>after(true);
   ed.get=()=>ta.value;ed.set=v=>{ta.value=v||'';after(false)};
@@ -780,7 +790,7 @@ function renderNote(){const view='note',root=$('#v-note'),T=curT(),cfg=T.section
   const links=cfg.filter(x=>x.type!=='cerner'&&x.type!=='text').map(s=>`<a href="#note" data-to="${s.k}">${esc(s.h)}</a>`).join('');
   root.innerHTML=`<div class="notewrap"><nav class="side" aria-label="Sections"><div class="tsel"><span class="sidecap" style="padding:0">Template</span><select class="tpick" aria-label="Template">${opts}</select><a href="#templates">Edit templates</a></div>${links}</nav><div class="notecol"><div class="tmpl-top"><span class="muted small">Template</span><select class="tpick" aria-label="Template">${opts}</select><a class="small" href="#templates">Edit</a></div><nav class="jump scroll" aria-label="Sections">${links}</nav>`+
    cfg.map(s=>s.type==='text'?'':s.type==='cerner'?`<div class="cerner">${esc(s.h)}</div>`:`<section class="card" data-k="${s.k}"><header><h3>${esc(s.h)}</h3></header><div class="body"></div></section>`).join('')+
-   `</div><aside class="notebox" aria-label="Note"><div class="nbhead"><h3>Note</h3><span class="muted small">Sections add here at the cursor</span></div><div class="nbed"></div><div class="acts"><button type="button" class="btn quiet nclr">Clear</button><button type="button" class="btn pri ncp">Copy</button></div></aside></div>`;
+   `</div><aside class="notebox" aria-label="Note"><div class="nbhead"><h3>Note</h3><span class="muted small">Each section goes in its place in the template</span></div><div class="nbed"></div><div class="acts"><button type="button" class="btn quiet nclr">Clear</button><button type="button" class="btn pri ncp">Copy</button></div></aside></div>`;
   $$('.tpick',root).forEach(sel=>sel.onchange=()=>{db.settings.template=sel.value;persist();renderNotes()});
   const go=k=>$(`.card[data-k="${k}"]`,root).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   $$('.jump a,.side a[data-to]',root).forEach(a=>a.onclick=e=>{e.preventDefault();go(a.dataset.to)});
