@@ -45,6 +45,7 @@ h1,h2,h3,h4{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;margin:
 .tsel select{min-height:36px;font-size:14px}.tsel a{font-size:13px;color:var(--acc)}
 .tmpl-top{display:none}
 .tl{padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer;display:flex;justify-content:space-between;gap:10px}.tl:hover,.tl.on{background:var(--zone)}.tl.on{box-shadow:inset 3px 0 0 var(--acc)}
+.libedit .secrow textarea{min-height:40px;font-size:15px}
 .secrow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) auto;gap:6px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}
 .cats{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px}.cats label{display:flex;gap:5px;align-items:center}.cats input{width:16px;min-height:16px;height:16px}
 .sp{flex:1}
@@ -560,27 +561,43 @@ addEventListener('resize',()=>{editors.forEach(e=>e.ta.isConnected&&e.autosize()
 
 /* ---------- generic output box for builders ---------- */
 const builders=[];
-let curHeading='';const NOTE={};const chipBars=[];const outBoxes=[];let relT;
+let curHeading='',curIndex=null;const NOTE={};const chipBars=[];const outBoxes=[];let relT;
 const relabel=view=>{clearTimeout(relT);relT=setTimeout(()=>outBoxes.forEach(o=>o.host.isConnected&&viewOf(o.host)===view&&o.regen()),300)};
 const viewOf=el=>'note';
-function addToNote(view,text,old){const ed=NOTE[view];if(!ed)return;const v=ed.get();const i=old?v.indexOf(old):-1;
-  if(old&&i>=0){insertAt(ed,i,i+old.length,text);return}
-  const ta=ed.ta;let p=ed.touched?ta.selectionStart:v.length,q=ed.touched?ta.selectionEnd:p;
-  const before=v.slice(0,p);const pre=!before.trim()?'':before.endsWith('\n\n')?'':before.endsWith('\n')?'\n':'\n\n';insertAt(ed,p,q,pre+text)}
-function ChipBar(host,sections){const el=document.createElement('div');el.className='chips';host.appendChild(el);
+const fixedLines=x=>(x.text||'').split('\n').map(l=>l.trim()).filter(Boolean);
+function skeleton(T,ph){return T.sections.filter(x=>x.type!=='cerner').map(x=>x.type==='text'?(x.text||''):(ph?`[${x.h}]`:'')).join('\n')}
+const isSkeleton=v=>!v.trim()||allT().some(t=>skeleton(t).trim()===v.trim());
+function caretInsert(ed,text){const ta=ed.ta,v=ed.get();let p=ed.touched?ta.selectionStart:v.length,q=ed.touched?ta.selectionEnd:p;
+  const before=v.slice(0,p);const pre=!before.trim()?'':before.endsWith('\n')?'':'\n';insertAt(ed,p,q,pre+text);return p+pre.length}
+/* put text at the end of section n's place in the note: after the fixed text before it, before the fixed text after it */
+function sectionInsert(ed,n,text,old){const v=ed.get();
+  if(old){const i=v.indexOf(old);if(i>=0){insertAt(ed,i,i+old.length,text);return i}}
+  const S=curT().sections;if(n==null||!S[n])return caretInsert(ed,text);
+  const lines=v.split('\n');let pos=-1;
+  for(let j=0;j<n;j++){const x=S[j];if(x.type!=='text')continue;for(const fl of fixedLines(x)){let k=pos+1;while(k<lines.length&&lines[k].trim()!==fl)k++;if(k>=lines.length)return caretInsert(ed,text);pos=k}}
+  let end=lines.length;const nx=S.slice(n+1).find(x=>x.type==='text'&&fixedLines(x).length);
+  if(nx){const fl=fixedLines(nx)[0];let k=pos+1;while(k<lines.length&&lines[k].trim()!==fl)k++;if(k<lines.length)end=k}
+  let last=-1;for(let k=pos+1;k<end;k++)if(lines[k].trim())last=k;
+  const off=k=>lines.slice(0,k).reduce((a,l)=>a+l.length+1,0);
+  if(last>=0){const at=off(last)+lines[last].length;insertAt(ed,at,at,'\n'+text);return at+1}
+  if(end>pos+1){const at=off(pos+1);insertAt(ed,at,at+lines[pos+1].length,text);return at}
+  if(end<lines.length){const at=off(end);insertAt(ed,at,at,text+'\n');return at}
+  const at=v.length,pre=v&&!v.endsWith('\n')?'\n':'';insertAt(ed,at,at,pre+text);return at+pre.length}
+function addToNote(view,text,old,n){const ed=NOTE[view];if(!ed)return;sectionInsert(ed,n,text,old)}
+function ChipBar(host,sections,n){const el=document.createElement('div');el.className='chips';host.appendChild(el);
   const c={render:()=>{if(!el.isConnected)return;const items=db.library.filter(e=>e.pinned&&sections.includes(e.section));
     el.innerHTML=items.map(e=>`<button type="button" class="chip" data-id="${esc(e.id)}" title="${esc((e.trigger?'.'+e.trigger+' — ':'')+fill(e.body).slice(0,200))}">${esc(e.title)}</button>`).join('')||'<span class="muted small">Pin phrases to this section in the Library to get buttons here.</span>'}};
-  el.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const ent=db.library.find(x=>x.id===b.dataset.id);const ed=NOTE[viewOf(el)];if(ent&&ed)insertEntry(ed,ent)});
+  el.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const ent=db.library.find(x=>x.id===b.dataset.id);const ed=NOTE[viewOf(el)];if(!ent||!ed)return;choosePicks(fill(ent.body)).then(text=>{const st=sectionInsert(ed,n,text);const ta=ed.ta,j=ta.value.indexOf('***',st);ta.focus();if(j>=0&&j<st+text.length){ta.setSelectionRange(j,j+3)}else{const e2=st+text.length;ta.setSelectionRange(e2,e2)}ed.paint()})});
   c.render();chipBars.push(c);return c}
 const refreshChips=()=>{editors.forEach(e=>e.renderChips());chipBars.forEach(c=>c.render())};
-function OutBox(host,st,gen,label='Section'){label=curHeading||label;
+function OutBox(host,st,gen,label='Section'){label=curHeading||label;const secN=curIndex;
   const prev=document.createElement('div');prev.className='prev';prev.setAttribute('aria-label',label+' preview');host.appendChild(prev);
   const acts=document.createElement('div');acts.className='acts';acts.innerHTML=`<button type="button" class="btn quiet rst">Reset</button><button type="button" class="btn pri addn">Add to note</button>`;host.appendChild(acts);
   const btn=$('.addn',acts);
-  const block=()=>{const t=gen().trim();if(!t)return'';const h=SECTION_H[label]||label;return db.settings.addHeadings?h+'\n'+t:t};
+  const block=()=>gen().trim();
   const regen=()=>{const t=gen();prev.textContent=t||'Choose options above. A preview appears here.';prev.classList.toggle('empty',!t);
     const ed=NOTE[viewOf(host)];btn.textContent=st.ins&&ed&&ed.get().includes(st.ins)?'Update in note':'Add to note';saveDraft()};
-  btn.onclick=()=>{const t=block();if(!t)return toast('Nothing to add yet');const view=viewOf(host);addToNote(view,t,st.ins);st.ins=t;regen();toast(label+' added to the note')};
+  btn.onclick=()=>{const t=block();if(!t)return toast('Nothing to add yet');const view=viewOf(host);addToNote(view,t,st.ins,secN);st.ins=t;regen();toast(label+' added to the note')};
   regen();outBoxes.push({host,regen});return{regen,get:()=>gen(),rst:$('.rst',acts)}}
 const SECTION_H={};
 
@@ -739,62 +756,65 @@ function makeLists(){const L={sexlist:['female','male'],dxlist:[...new Set([...O
   $('#lists').innerHTML=Object.entries(L).map(([id,v])=>`<datalist id="${id}">${v.map(x=>`<option value="${esc(fill(x))}">`).join('')}</datalist>`).join('')}
 
 /* ---------- note views ---------- */
-const TYPES={phrases:'Phrase buttons',mse:'MSE builder',dxsum:'Impression: summary + diagnoses',dxlist:'Diagnosis list',idinfo:'Identifying information builder',impara:'Impression paragraph builder',cerner:'Reminder: filled by Cerner'};
+const TYPES={text:'Fixed text (headings, labels, line breaks)',phrases:'Phrase buttons',mse:'MSE builder',dxsum:'Impression: summary + diagnoses',dxlist:'Diagnosis list',idinfo:'Identifying information builder',impara:'Impression paragraph builder',cerner:'Reminder: filled by Cerner'};
 const PRESET_T=[
- {id:'progress',name:'Progress note',preset:1,sections:[{h:'Subjective',type:'phrases',chips:['Subjective']},{h:'PRN medications are filled in by your Cerner template.',type:'cerner'},{h:'MSE',type:'mse'},{h:'Impression',type:'dxsum'},{h:'Plan',type:'phrases',chips:['Plan']}]},
- {id:'consult',name:'Consult note',preset:1,sections:[{h:'Identifying Information',type:'idinfo'},{h:'Reason for Referral',type:'phrases',chips:['Referral']},{h:'History of Presenting Illness',type:'phrases',chips:['HPI','Collateral']},{h:'Past Psychiatric History',type:'phrases',chips:['Past psych']},{h:'Family History',type:'phrases',chips:['Family']},{h:'Past medical history, medications and allergies are filled in by your Cerner template.',type:'cerner'},{h:'Substance History',type:'phrases',chips:['Substance']},{h:'Social History',type:'phrases',chips:['Social']},{h:'Investigations and vitals are filled in by your Cerner template.',type:'cerner'},{h:'MSE',type:'mse'},{h:'Impression',type:'impara'},{h:'Diagnosis',type:'dxlist'},{h:'Plan',type:'phrases',chips:['Plan']}]}];
+ {id:'progress',name:'Progress note',preset:1,sections:[{h:'Subjective',type:'phrases',chips:['Subjective']},{h:'PRN medications are filled in by your Cerner template.',type:'cerner'},{type:'text',text:'\nMSE'},{h:'MSE',type:'mse'},{type:'text',text:'\nImpression'},{h:'Impression',type:'dxsum'},{type:'text',text:'\nPlan'},{h:'Plan',type:'phrases',chips:['Plan']}]},
+ {id:'consult',name:'Consult note',preset:1,sections:[{type:'text',text:'Identifying Information'},{h:'Identifying Information',type:'idinfo'},{type:'text',text:'\nReason for Referral'},{h:'Reason for Referral',type:'phrases',chips:['Referral']},{type:'text',text:'\nHistory of Presenting Illness'},{h:'History of Presenting Illness',type:'phrases',chips:['HPI','Collateral']},{type:'text',text:'\nPast Psychiatric History'},{h:'Past Psychiatric History',type:'phrases',chips:['Past psych']},{type:'text',text:'\nFamily History'},{h:'Family History',type:'phrases',chips:['Family']},{h:'Past medical history, medications and allergies are filled in by your Cerner template.',type:'cerner'},{type:'text',text:'\nSubstance History'},{h:'Substance History',type:'phrases',chips:['Substance']},{type:'text',text:'\nSocial History'},{h:'Social History',type:'phrases',chips:['Social']},{h:'Investigations and vitals are filled in by your Cerner template.',type:'cerner'},{type:'text',text:'\nMSE'},{h:'MSE',type:'mse'},{type:'text',text:'\nImpression'},{h:'Impression',type:'impara'},{type:'text',text:'\nDiagnosis'},{h:'Diagnosis',type:'dxlist'},{type:'text',text:'\nPlan'},{h:'Plan',type:'phrases',chips:['Plan']}]}];
 if(!Array.isArray(db.templates))db.templates=[];
 const allT=()=>[...PRESET_T,...db.templates];
 const curT=()=>allT().find(t=>t.id===db.settings.template)||PRESET_T[0];
 const BKEY={mse:'mse',dxsum:'impdx',dxlist:'dx',idinfo:'id',impara:'imp'};
 function renderNote(){const view='note',root=$('#v-note'),T=curT(),cfg=T.sections.map((x,n)=>({...x,k:'s'+n}));
   const opts=allT().map(t=>`<option value="${esc(t.id)}"${t.id===T.id?' selected':''}>${esc(t.name)}</option>`).join('');
-  const links=cfg.filter(x=>x.type!=='cerner').map(s=>`<a href="#note" data-to="${s.k}">${esc(s.h)}</a>`).join('');
+  const links=cfg.filter(x=>x.type!=='cerner'&&x.type!=='text').map(s=>`<a href="#note" data-to="${s.k}">${esc(s.h)}</a>`).join('');
   root.innerHTML=`<div class="notewrap"><nav class="side" aria-label="Sections"><div class="tsel"><span class="sidecap" style="padding:0">Template</span><select class="tpick" aria-label="Template">${opts}</select><a href="#templates">Edit templates</a></div>${links}</nav><div class="notecol"><div class="tmpl-top"><span class="muted small">Template</span><select class="tpick" aria-label="Template">${opts}</select><a class="small" href="#templates">Edit</a></div><nav class="jump scroll" aria-label="Sections">${links}</nav>`+
-   cfg.map(s=>s.type==='cerner'?`<div class="cerner">${esc(s.h)}</div>`:`<section class="card" data-k="${s.k}"><header><h3>${esc(s.h)}</h3></header><div class="body"></div></section>`).join('')+
+   cfg.map(s=>s.type==='text'?'':s.type==='cerner'?`<div class="cerner">${esc(s.h)}</div>`:`<section class="card" data-k="${s.k}"><header><h3>${esc(s.h)}</h3></header><div class="body"></div></section>`).join('')+
    `</div><aside class="notebox" aria-label="Note"><div class="nbhead"><h3>Note</h3><span class="muted small">Sections add here at the cursor</span></div><div class="nbed"></div><div class="acts"><button type="button" class="btn quiet nclr">Clear</button><button type="button" class="btn pri ncp">Copy</button></div></aside></div>`;
   $$('.tpick',root).forEach(sel=>sel.onchange=()=>{db.settings.template=sel.value;persist();renderNotes()});
   const go=k=>$(`.card[data-k="${k}"]`,root).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   $$('.jump a,.side a[data-to]',root).forEach(a=>a.onclick=e=>{e.preventDefault();go(a.dataset.to)});
   const io=new IntersectionObserver(es=>{for(const en of es)if(en.isIntersecting){const k=en.target.dataset.k;$$('.side a',root).forEach(a=>a.classList.toggle('on',a.dataset.to===k))}},{rootMargin:'-140px 0px -55% 0px'});
   const ne=NOTE[view]=Editor($('.nbed',root),{fixed:1,label:'Note',placeholder:'Click phrases and Add buttons, or type here. Dot shortcuts work too, e.g. .dsi then space.',onChange:v=>{draft.note[view]=v;saveDraft();relabel(view)}});
-  ne.set(draft.note[view]||'');
-  $('.ncp',root).onclick=async()=>{const t=ne.get().trim();if(!t)return toast('Nothing to copy yet');const ok=await copyText(t);toast(ok?'Copied note':'Copy failed — select the text and press Ctrl+C');if(ok)learn(t)};
-  armed($('.nclr',root),()=>{ne.set('');draft.note[view]='';saveDraft();relabel(view)});
-  cfg.forEach(s=>{if(s.type==='cerner')return;const card=$(`[data-k="${s.k}"]`,root),body=$('.body',card);let api;io.observe(card);
-    if(s.type==='phrases'){ChipBar(body,s.chips||[]);return}
-    curHeading=s.h;
+  ne.set(draft.note[view]||'');if(isSkeleton(ne.get())&&ne.get()!==skeleton(T)){ne.set(skeleton(T));draft.note[view]=ne.get();saveDraft()}
+  $('.ncp',root).onclick=async()=>{const t=ne.get().trim();if(!t)return toast('Nothing to copy yet');const ok=await copyText(t.replace(/\n{3,}/g,'\n\n'));toast(ok?'Copied note':'Copy failed — select the text and press Ctrl+C');if(ok)learn(t)};
+  armed($('.nclr',root),()=>{ne.set(skeleton(curT()));draft.note[view]=ne.get();saveDraft();relabel(view)});
+  cfg.forEach((s,n)=>{if(s.type==='cerner'||s.type==='text')return;const card=$(`[data-k="${s.k}"]`,root),body=$('.body',card);let api;io.observe(card);
+    if(s.type==='phrases'){ChipBar(body,s.chips||[],n);return}
+    curHeading=s.h;curIndex=n;
     if(s.type==='mse')api=MseBuilder(body,'mse');
     else if(s.type==='dxsum')api=DxBuilder(body,'impdx',{summary:true});
     else if(s.type==='dxlist')api=DxBuilder(body,'dx',{});
     else if(s.type==='idinfo')api=IdBuilder(body,'id');
     else if(s.type==='impara')api=ImpBuilder(body,'imp','mse');
-    curHeading='';
+    curHeading='';curIndex=null;
     if(api){api.view=view;if(api.rst)armed(api.rst,()=>api.clear())}})}
 function renderNotes(){builders.length=0;chipBars.length=0;outBoxes.length=0;for(let i=editors.length-1;i>=0;i--)if(!editors[i].ta.isConnected||editors[i].ta.closest('#v-note'))editors.splice(i,1);
   renderNote();syncPt();setTimeout(()=>editors.forEach(e=>e.autosize()),0)}
 
 /* ---------- templates view ---------- */
-let tSel=null;
+let tSel=null,tSaveT;
+const prevHTML=T=>`<div class="flab" style="margin-top:14px">Note layout</div><pre class="prev" style="margin:0;font-family:inherit">${esc(skeleton(T,1).replace(/\n{3,}/g,'\n\n'))}</pre>`;
 function renderTemplates(){const root=$('#v-templates');if(!tSel||!allT().some(t=>t.id===tSel))tSel=curT().id;const T=allT().find(t=>t.id===tSel);
   root.innerHTML=`<div class="libgrid"><div><div class="liblist">${allT().map(t=>`<div class="tl${t.id===tSel?' on':''}" data-id="${esc(t.id)}" tabindex="0"><span><b>${esc(t.name)}</b>${t.id===curT().id?' <span class="muted small">· in use</span>':''}</span><span class="muted small">${t.preset?'Built-in':t.sections.length+' sections'}</span></div>`).join('')}</div><div class="row" style="justify-content:flex-start;margin-top:10px"><button type="button" class="btn pri" id="tnew">New template</button></div></div><div class="libedit" id="tedit"></div></div>`;
   $$('.tl',root).forEach(r=>{r.onclick=()=>{tSel=r.dataset.id;renderTemplates()};r.onkeydown=e=>{if(e.key==='Enter')r.click()}});
   $('#tnew').onclick=()=>{const t={id:'t'+uid(),name:'New template',sections:[{h:'Subjective',type:'phrases',chips:['Subjective']},{h:'MSE',type:'mse'},{h:'Plan',type:'phrases',chips:['Plan']}]};db.templates.push(t);persist();tSel=t.id;renderTemplates()};
   const ed=$('#tedit');
   const head=`<div class="row" style="justify-content:space-between;align-items:center"><h3 style="font-size:18px">${esc(T.name)}</h3><div class="row"><button type="button" class="btn" id="tuse">${T.id===curT().id?'In use':'Use this template'}</button><button type="button" class="btn" id="tdup">Duplicate</button>${T.preset?'':'<button type="button" class="btn quiet" id="tdel">Delete</button>'}</div></div>`;
-  if(T.preset){ed.innerHTML=head+`<p class="muted">Built-in templates can’t be edited. Duplicate this one to make your own version.</p><ol style="margin:0;padding-left:20px">${T.sections.map(x=>`<li>${esc(x.h)} <span class="muted small">· ${esc(TYPES[x.type])}${x.chips?' ('+esc(x.chips.join(', '))+')':''}</span></li>`).join('')}</ol>`}
-  else{ed.innerHTML=head+`<label style="display:block;margin:12px 0"><span class="fl">Name</span><input id="tname" value="${esc(T.name)}"></label><div id="tsecs"></div><div class="row" style="justify-content:flex-start;margin-top:10px"><button type="button" class="btn" id="tadd">Add section</button></div><p class="muted small">Phrase sections show the Library phrases pinned to the categories you tick. Each builder type can appear once per template.</p>`;
+  if(T.preset){ed.innerHTML=head+`<p class="muted">Built-in templates can’t be edited. Duplicate this one to make your own version.</p><ol style="margin:0;padding-left:20px">${T.sections.map(x=>x.type==='text'?`<li><span class="muted small">Fixed text:</span> “${esc((x.text||'').replace(/\n/g,'↵'))}”</li>`:`<li>${esc(x.h)} <span class="muted small">· ${esc(TYPES[x.type])}${x.chips?' ('+esc(x.chips.join(', '))+')':''}</span></li>`).join('')}</ol>${prevHTML(T)}`}
+  else{ed.innerHTML=head+`<label style="display:block;margin:12px 0"><span class="fl">Name</span><input id="tname" value="${esc(T.name)}"></label><div id="tsecs"></div><div class="row" style="justify-content:flex-start;margin-top:10px"><button type="button" class="btn" id="tadd">Add section</button><button type="button" class="btn" id="taddt">Add fixed text</button></div><p class="muted small">Fixed text goes into the note exactly as written: use it for headings and blank lines. Each section’s output lands between the fixed text above and below it. Phrase sections show the Library phrases pinned to the categories you tick.</p><div id="tprev"></div>`;
     const secs=$('#tsecs',ed);
-    const draw=()=>{secs.innerHTML=T.sections.map((x,i)=>`<div class="secrow" data-i="${i}"><input data-f="h" value="${esc(x.h)}" aria-label="Section heading"><select data-f="type" aria-label="Section type">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}"${x.type===k?' selected':''}>${esc(v)}</option>`).join('')}</select><span class="rb"><button type="button" data-a="up" aria-label="Move up">↑</button><button type="button" data-a="dn" aria-label="Move down">↓</button><button type="button" data-a="rm" aria-label="Remove">✕</button></span>${x.type==='phrases'?`<div class="cats">${SECTIONS.map(c=>`<label><input type="checkbox" data-c="${esc(c)}"${(x.chips||[]).includes(c)?' checked':''}>${esc(c)}</label>`).join('')}</div>`:''}</div>`).join('')};
+    const draw=()=>{$('#tprev',ed).innerHTML=prevHTML(T);secs.innerHTML=T.sections.map((x,i)=>`<div class="secrow" data-i="${i}">${x.type==='text'?`<div style="display:grid;gap:6px"><textarea data-f="text" rows="1" aria-label="Fixed text" placeholder="e.g. MSE"></textarea><label class="check small"><input type="checkbox" data-f="blank"${/^\n/.test(x.text||'')?' checked':''}> Blank line before</label></div>`:`<input data-f="h" value="${esc(x.h||'')}" aria-label="Section label">`}<select data-f="type" aria-label="Section type">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}"${x.type===k?' selected':''}>${esc(v)}</option>`).join('')}</select><span class="rb"><button type="button" data-a="up" aria-label="Move up">↑</button><button type="button" data-a="dn" aria-label="Move down">↓</button><button type="button" data-a="rm" aria-label="Remove">✕</button></span>${x.type==='phrases'?`<div class="cats">${SECTIONS.map(c=>`<label><input type="checkbox" data-c="${esc(c)}"${(x.chips||[]).includes(c)?' checked':''}>${esc(c)}</label>`).join('')}</div>`:''}</div>`).join('');$$('.secrow',secs).forEach(r=>{const t=$('[data-f=text]',r);if(t)t.value=(T.sections[+r.dataset.i].text||'').replace(/^\n/,'')})};
     draw();
-    const save=()=>{persist();if(T.id===curT().id)renderNotes()};
+    const save=()=>{persist();if(T.id===curT().id){clearTimeout(tSaveT);tSaveT=setTimeout(renderNotes,400)}};
     $('#tname',ed).oninput=e=>{T.name=e.target.value||'Untitled';$('h3',ed).textContent=T.name;persist();const r=$(`.tl[data-id="${T.id}"] b`,root);if(r)r.textContent=T.name;if(T.id===curT().id)renderNotes()};
     secs.oninput=e=>{const r=e.target.closest('.secrow');if(!r)return;const x=T.sections[+r.dataset.i];
       if(e.target.dataset.f==='h'){x.h=e.target.value;save()}
+      else if(e.target.dataset.f==='text'||e.target.dataset.f==='blank'){const row=e.target.closest('.secrow');x.text=($('[data-f=blank]',row).checked?'\n':'')+$('[data-f=text]',row).value;$('#tprev',ed).innerHTML=prevHTML(T);save()}
       else if(e.target.dataset.c){const c=e.target.dataset.c;x.chips=e.target.checked?[...new Set([...(x.chips||[]),c])]:(x.chips||[]).filter(y=>y!==c);save()}};
-    secs.onchange=e=>{if(e.target.dataset.f!=='type')return;const x=T.sections[+e.target.closest('.secrow').dataset.i];x.type=e.target.value;if(x.type==='phrases'&&!x.chips)x.chips=['General'];if(x.type!=='phrases')delete x.chips;draw();save()};
+    secs.onchange=e=>{if(e.target.dataset.f!=='type')return;const x=T.sections[+e.target.closest('.secrow').dataset.i];x.type=e.target.value;if(x.type==='phrases'&&!x.chips)x.chips=['General'];if(x.type!=='phrases')delete x.chips;if(x.type==='text'&&x.text==null)x.text=x.h||'';if(x.type!=='text'&&!x.h)x.h=x.text?x.text.trim():'Section';draw();save()};
     secs.onclick=e=>{const a=e.target.dataset.a;if(!a)return;const i=+e.target.closest('.secrow').dataset.i,S=T.sections;
       if(a==='rm')S.splice(i,1);else if(a==='up'&&i>0)[S[i-1],S[i]]=[S[i],S[i-1]];else if(a==='dn'&&i<S.length-1)[S[i+1],S[i]]=[S[i],S[i+1]];draw();save()};
+    $('#taddt',ed).onclick=()=>{T.sections.push({type:'text',text:'\nHeading'});draw();save();$$('[data-f=text]',secs).pop().focus()};
     $('#tadd',ed).onclick=()=>{T.sections.push({h:'New section',type:'phrases',chips:['General']});draw();save();$$('[data-f=h]',secs).pop().select()};
     armed($('#tdel',ed),()=>{db.templates=db.templates.filter(x=>x!==T);if(db.settings.template===T.id)db.settings.template='progress';persist();tSel=null;renderNotes();renderTemplates();toast('Template deleted')})}
   $('#tuse',ed).onclick=()=>{db.settings.template=T.id;persist();renderNotes();location.hash='#note'};
@@ -805,7 +825,7 @@ function syncPt(){$$('#pron button').forEach(b=>b.classList.toggle('on',b.datase
 const ptChanged=()=>{saveDraft();makeLists();builders.forEach(b=>b.refresh&&b.refresh());refreshChips();editors.forEach(e=>{if(document.activeElement===e.ta)e.paint()})};
 $('#pron').onclick=e=>{const b=e.target.closest('button');if(!b)return;draft.pt.pron=b.dataset.v;const sx=draft.pt.sex;if(sx==='female'&&b.dataset.v==='he')draft.pt.sex='male';else if(sx==='male'&&b.dataset.v==='she')draft.pt.sex='female';syncPt();ptChanged()};
 ['age','sex','open'].forEach(k=>$('#'+k).addEventListener('input',e=>{draft.pt[k]=e.target.value;ptChanged()}));
-$('#copyall').onclick=async()=>{const t=(NOTE.note?NOTE.note.get():'').trim();if(!t)return toast('Nothing to copy yet');const ok=await copyText(t);toast(ok?'Copied note':'Copy failed');if(ok)learn(t)};
+$('#copyall').onclick=async()=>{const t=(NOTE.note?NOTE.note.get():'').trim();if(!t||isSkeleton(t))return toast('Nothing to copy yet');const ok=await copyText(t.replace(/\n{3,}/g,'\n\n'));toast(ok?'Copied note':'Copy failed');if(ok)learn(t)};
 armed($('#newpt'),()=>{draft=newDraft();try{sessionStorage.removeItem(SS)}catch(e){}renderNotes();toast('Cleared for a new patient')});
 
 /* ---------- library view ---------- */
@@ -878,8 +898,7 @@ function renderOptions(){const root=$('#v-options');const S=db.settings;
   root.innerHTML=`<div class="grid2"><section class="card"><header><h3>Defaults</h3></header><div class="body" style="display:grid;gap:12px">
    <label><span class="fl">Pronouns for a new patient</span><select id="op-pron">${['she','he','they'].map(p=>`<option value="${p}"${S.pron===p?' selected':''}>${cap(p)}</option>`).join('')}</select></label>
    <label><span class="fl">Appearance</span><div class="seg" id="op-theme" role="group" aria-label="Appearance">${[['system','Match system'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button type="button" data-v="${v}"${S.theme===v?' class="on"':''}>${l}</button>`).join('')}</div></label>
-   <label class="check"><input type="checkbox" id="op-head"${S.addHeadings?' checked':''}> Put the section heading above text added from the MSE, Impression, Diagnosis and Identifying Information sections</label>
-   <p class="muted small" style="margin:0">Leave this off if your Cerner template already has those headings.</p></div></section>
+   <p class="muted small" style="margin:0">Headings and line breaks in the note come from fixed text in each template (Templates tab).</p></div></section>
    <section class="card"><header><h3>Privacy</h3></header><div class="body"><p style="margin-top:0">NoteForge runs only in this browser. Your phrase library, presets and training text are saved here. The note you are writing is kept only until this tab closes or you press <b>New patient</b>.</p><p class="muted small">Library and presets do not move between computers by themselves: use Export and Import.</p><button type="button" class="btn quiet" id="op-wipe">Erase all NoteForge data in this browser</button></div></section></div>
    <section class="card"><header><h3>Keyboard</h3></header><div class="body"><table class="keys">
    <tr><td><kbd>.</kbd> + shortcut + <kbd>Space</kbd></td><td>Expand a phrase, e.g. <code>.dsi</code></td></tr>
@@ -890,7 +909,6 @@ function renderOptions(){const root=$('#v-options');const S=db.settings;
    <tr><td><kbd>Esc</kbd></td><td>Hide the suggestion or the phrase list</td></tr></table></div></section>`;
   $('#op-pron').onchange=e=>{S.pron=e.target.value;persist()};
   $('#op-theme').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.theme=b.dataset.v;persist();applyTheme();$$('#op-theme button').forEach(x=>x.classList.toggle('on',x===b))};
-  $('#op-head').onchange=e=>{S.addHeadings=e.target.checked;persist();builders.forEach(b=>b.refresh&&b.refresh())};
   armed($('#op-wipe'),()=>{try{localStorage.removeItem(LS);sessionStorage.removeItem(SS)}catch(e){}location.reload()})}
 
 const MQ=matchMedia('(prefers-color-scheme: dark)');
