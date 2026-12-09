@@ -127,22 +127,32 @@ code{font-size:13px;background:var(--zone);padding:1px 5px;border-radius:4px;ove
 footer{text-align:center;color:var(--mut);font-size:13px;padding:10px 0 28px}
 .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
 .side{display:none}
+.notewrap{display:flex;flex-direction:column;gap:14px}
+.notebox{border:1px solid var(--line);border-radius:12px;padding:12px 14px 14px;background:var(--bg)}
+.nbhead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px}.nbhead h3{font-size:17px}
+.ed.fixed{height:30vh;min-height:200px;overflow:auto}
+.edin{position:relative;min-height:100%}
+.ed.fixed textarea{min-height:100%}
+.prev{white-space:pre-wrap;font-size:14px;line-height:1.55;background:var(--zone);border-radius:8px;padding:10px 12px;margin-top:12px}
+.prev.empty{color:var(--mut)}
+@media(max-width:1099px){.top{position:static}.ptbar{position:static}.notebox{order:-1;position:sticky;top:0;z-index:12;box-shadow:0 6px 16px rgba(0,0,0,.08)}}
 .mid:empty{display:none}
 .outslot>.outhead:first-child{margin-top:0}
 @media(min-width:1100px){
- .notewrap{display:grid;grid-template-columns:170px minmax(0,1fr);gap:22px;align-items:start}
+ .notewrap{display:grid;gap:22px;align-items:start}
  .side{display:flex;flex-direction:column;gap:2px;position:sticky;top:130px}
  .sidecap{font:600 13px "Space Grotesk",sans-serif;color:var(--mut);padding:0 12px 6px}
  .side a{color:var(--ink);text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px;border-left:3px solid transparent}
  .side a:hover{background:var(--zone)}
  .side a.on{background:var(--zone);border-left-color:var(--acc);font-weight:600}
  .notecol>.jump{display:none}
- .card .body{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:start}
- .right{position:sticky;top:130px}
- .mid .mline{grid-template-columns:120px minmax(0,1fr)}
- .mid .dxhead{display:none}
- .mid .dxrow{grid-template-columns:110px minmax(0,1fr) minmax(0,1fr) auto;padding-bottom:8px;border-bottom:1px dotted var(--line)}
- .mid .dxrow [data-f=dx]{grid-column:2/-1}.mid .dxrow [data-f=spec]{grid-column:1/3}
+ .notewrap{grid-template-columns:160px minmax(0,1fr) minmax(0,1fr)}
+ .notebox{position:sticky;top:124px}
+ .ed.fixed{height:calc(100vh - 380px);min-height:300px}
+ .notecol .mline{grid-template-columns:120px minmax(0,1fr)}
+ .notecol .dxhead{display:none}
+ .notecol .dxrow{grid-template-columns:110px minmax(0,1fr) minmax(0,1fr) auto;padding-bottom:8px;border-bottom:1px dotted var(--line)}
+ .notecol .dxrow [data-f=dx]{grid-column:2/-1}.notecol .dxrow [data-f=spec]{grid-column:1/3}
 }
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 @media(max-width:820px){.libgrid,.grid2{grid-template-columns:1fr}.libedit{position:static}}
@@ -163,7 +173,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:10px 0 28px}
   <label>Sex <input id="sex" list="sexlist" autocomplete="off"></label>
   <label title="Text placed before “is a … year old”. Leave blank if Cerner adds the name.">Opener <input id="open" placeholder="blank → “is a …”" autocomplete="off"></label>
   <div class="sp"></div>
-  <button type="button" class="btn" id="copyall">Copy whole note</button>
+  <button type="button" class="btn" id="copyall">Copy note</button>
   <button type="button" class="btn quiet" id="newpt">New patient</button>
 </div>
 <main>
@@ -385,12 +395,13 @@ Family interested in potential trial of donepezil. Could also consider SSRI if o
 /* ---------- state ---------- */
 const db=store.get(LS,localStorage)||store.get('notedesk.v1',localStorage)||{};
 if(!Array.isArray(db.library))db.library=seedLib();
-db.settings=Object.assign({predict:true,maxWords:6,learn:true,headings:true,pron:'she',theme:'system'},db.settings||{});
+db.settings=Object.assign({predict:true,maxWords:6,learn:true,headings:true,addHeadings:false,pron:'she',theme:'system'},db.settings||{});
 if(!db.settings.learnTyped){db.settings.learn=true;db.settings.learnTyped=true}
 db.training=db.training||'';db.learned=db.learned||'';db.msePresets=db.msePresets||{};db.dxUsed=db.dxUsed||{};
 let persistT;const persist=()=>{clearTimeout(persistT);persistT=setTimeout(()=>store.set(LS,db,localStorage),250)};
-const newDraft=()=>({pt:{pron:db.settings.pron,age:'',sex:'female',open:''},ed:{},mse:{},dx:{},id:{},imp:{}});
+const newDraft=()=>({pt:{pron:db.settings.pron,age:'',sex:'female',open:''},ed:{},mse:{},dx:{},id:{},imp:{},note:{progress:'',consult:''}});
 let draft=store.get(SS,sessionStorage)||store.get('notedesk.draft.v1',sessionStorage);if(!draft||!draft.pt)draft=newDraft();
+if(!draft.note)draft.note={progress:'',consult:''};
 let draftT;const saveDraft=()=>{clearTimeout(draftT);draftT=setTimeout(()=>store.set(SS,draft,sessionStorage),250)};
 
 /* ---------- pronouns and tokens ---------- */
@@ -494,13 +505,14 @@ function Editor(host,o={}){
   const ed={onChange:o.onChange,touched:false,ghost:'',suppress:false,chips:o.chips||null};
   if(o.chips){ed.chipsEl=document.createElement('div');ed.chipsEl.className='chips';(o.chipHost||host).appendChild(ed.chipsEl);
     ed.chipsEl.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const ent=db.library.find(x=>x.id===b.dataset.id);if(ent)insertEntry(ed,ent)})}
-  const box=document.createElement('div');box.className='ed'+(o.one?' one':'');
-  box.innerHTML='<div class="mirror" aria-hidden="true"></div><textarea spellcheck="true"></textarea>';host.appendChild(box);
+  const box=document.createElement('div');box.className='ed'+(o.one?' one':'')+(o.fixed?' fixed':'');
+  box.innerHTML=(o.fixed?'<div class="edin">':'')+'<div class="mirror" aria-hidden="true"></div><textarea spellcheck="true"></textarea>'+(o.fixed?'</div>':'');host.appendChild(box);ed.box=box;ed.fixed=!!o.fixed;
   const ta=ed.ta=$('textarea',box);ed.mirror=$('.mirror',box);ta.placeholder=o.placeholder||'';if(o.label)ta.setAttribute('aria-label',o.label);
   ed.autosize=()=>{if(!ta.offsetParent)return;ta.style.height='auto';ta.style.height=ta.scrollHeight+'px'};
   ed.paint=()=>{const v=ta.value,p=ta.selectionStart;let g='';
     if(db.settings.predict&&!ed.suppress&&document.activeElement===ta&&p===ta.selectionEnd&&!(pop.open&&pop.ed===ed)){const nx=v[p];if(nx===undefined||nx==='\n')g=Model.predict(v.slice(0,p))}
     ed.ghost=g;ed.mirror.innerHTML=esc(v.slice(0,p))+'<span class="mk">'+esc(g)+'</span>'+esc(v.slice(p))+'​';
+    if(ed.fixed&&document.activeElement===ta){const mk=$('.mk',ed.mirror),t=mk.offsetTop,h=mk.offsetHeight||24;if(t<box.scrollTop)box.scrollTop=t-8;else if(t+h>box.scrollTop+box.clientHeight)box.scrollTop=t+h-box.clientHeight+8}
     if(pop.open&&pop.ed===ed)drawPop()};
   const after=fire=>{ed.autosize();ed.paint();if(fire&&ed.onChange)ed.onChange(ta.value)};
   ed.changed=()=>after(true);
@@ -534,14 +546,29 @@ addEventListener('resize',()=>{editors.forEach(e=>e.ta.isConnected&&e.autosize()
 
 /* ---------- generic output box for builders ---------- */
 const builders=[];
-function OutBox(host,st,gen,label='Output'){
-  const head=document.createElement('div');head.className='outhead';head.innerHTML=`<span class="lab">${esc(label)}</span><span class="muted small">editable · copies exactly as shown</span><span class="edited" hidden>Edited by hand · <button type="button" class="link">Rebuild from selections</button></span>`;host.appendChild(head);
-  const badge=$('.edited',head);
-  const ed=Editor(host,{label,onChange:v=>{st.out=v;st.edited=true;badge.hidden=false;saveDraft()}});
-  const regen=force=>{if(st.edited&&!force)return;const t=gen();st.out=t;st.edited=false;badge.hidden=true;ed.set(t);saveDraft()};
-  $('button',badge).onclick=()=>regen(true);
-  if(st.edited&&st.out!=null){ed.set(st.out);badge.hidden=false}else regen(true);
-  return{ed,regen,get:()=>ed.get()}}
+const NOTE={};const chipBars=[];const outBoxes=[];let relT;
+const relabel=view=>{clearTimeout(relT);relT=setTimeout(()=>outBoxes.forEach(o=>o.host.isConnected&&viewOf(o.host)===view&&o.regen()),300)};
+const viewOf=el=>{const v=el.closest('.view');return v?v.id.slice(2):'progress'};
+function addToNote(view,text,old){const ed=NOTE[view];if(!ed)return;const v=ed.get();const i=old?v.indexOf(old):-1;
+  if(old&&i>=0){insertAt(ed,i,i+old.length,text);return}
+  const ta=ed.ta;let p=ed.touched?ta.selectionStart:v.length,q=ed.touched?ta.selectionEnd:p;
+  const before=v.slice(0,p);const pre=!before.trim()?'':before.endsWith('\n\n')?'':before.endsWith('\n')?'\n':'\n\n';insertAt(ed,p,q,pre+text)}
+function ChipBar(host,sections){const el=document.createElement('div');el.className='chips';host.appendChild(el);
+  const c={render:()=>{if(!el.isConnected)return;const items=db.library.filter(e=>e.pinned&&sections.includes(e.section));
+    el.innerHTML=items.map(e=>`<button type="button" class="chip" data-id="${esc(e.id)}" title="${esc((e.trigger?'.'+e.trigger+' — ':'')+fill(e.body).slice(0,200))}">${esc(e.title)}</button>`).join('')||'<span class="muted small">Pin phrases to this section in the Library to get buttons here.</span>'}};
+  el.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const ent=db.library.find(x=>x.id===b.dataset.id);const ed=NOTE[viewOf(el)];if(ent&&ed)insertEntry(ed,ent)});
+  c.render();chipBars.push(c);return c}
+const refreshChips=()=>{editors.forEach(e=>e.renderChips());chipBars.forEach(c=>c.render())};
+function OutBox(host,st,gen,label='Section'){
+  const prev=document.createElement('div');prev.className='prev';prev.setAttribute('aria-label',label+' preview');host.appendChild(prev);
+  const acts=document.createElement('div');acts.className='acts';acts.innerHTML=`<button type="button" class="btn quiet rst">Reset</button><button type="button" class="btn pri addn">Add to note</button>`;host.appendChild(acts);
+  const btn=$('.addn',acts);
+  const block=()=>{const t=gen().trim();if(!t)return'';const h=SECTION_H[label]||label;return db.settings.addHeadings?h+'\n'+t:t};
+  const regen=()=>{const t=gen();prev.textContent=t||'Choose options above. A preview appears here.';prev.classList.toggle('empty',!t);
+    const ed=NOTE[viewOf(host)];btn.textContent=st.ins&&ed&&ed.get().includes(st.ins)?'Update in note':'Add to note';saveDraft()};
+  btn.onclick=()=>{const t=block();if(!t)return toast('Nothing to add yet');const view=viewOf(host);addToNote(view,t,st.ins);st.ins=t;regen();toast(label+' added to the note')};
+  regen();outBoxes.push({host,regen});return{regen,get:()=>gen(),rst:$('.rst',acts)}}
+const SECTION_H={};
 
 /* ---------- MSE builder ---------- */
 const MSE=[
@@ -608,7 +635,7 @@ function MseBuilder(host,id,outHost){
   presel.onchange=()=>{const p=db.msePresets[presel.value];if(p)apply(p)};
   armed($('.delp',host),()=>{if(!presel.value)return toast('Choose a preset first');delete db.msePresets[presel.value];persist();builders.forEach(b=>b.drawPresets&&b.drawPresets());toast('Preset deleted')});
   $('.savep',host).onclick=()=>{const n=$('.pname',host).value.trim();if(!n)return toast('Name the preset first');db.msePresets[n]={sel:JSON.parse(JSON.stringify(st.sel)),custom:{...st.custom}};persist();$('.pname',host).value='';builders.forEach(b=>b.drawPresets&&b.drawPresets());toast('Saved preset “'+n+'”')};
-  const b={id,st,drawPresets,refresh:()=>{drawLines();out.regen()},get:out.get,clear:()=>{st.sel={};st.custom={};drawLines();out.regen(true)}};
+  const b={rst:out.rst,id,st,drawPresets,refresh:()=>{drawLines();out.regen()},get:out.get,clear:()=>{st.sel={};st.custom={};drawLines();out.regen(true)}};
   builders.push(b);return b}
 
 /* ---------- diagnosis builder ---------- */
@@ -638,7 +665,7 @@ function DxBuilder(host,id,o={},outHost){
     if(last&&!last.dx.trim())last.dx=b.dataset.d;else st.rows.push({q:'',dx:b.dataset.d,spec:'',st:''});drawRows();out.regen();
     const inp=$$('[data-f=st]',rowsEl).pop();if(inp&&o.summary)inp.focus()});
   $('.add',host).onclick=()=>{st.rows.push({q:'',dx:'',spec:'',st:''});drawRows();$$('[data-f=dx]',rowsEl).pop().focus()};
-  const b={id,drawQuick,refresh:()=>out.regen(),get:out.get,clear:()=>{st.rows=[{q:'',dx:'',spec:'',st:''}];st.summary='';if(o.summary)$('.sumw textarea',host).value='';drawRows();out.regen(true)}};
+  const b={rst:out.rst,id,drawQuick,refresh:()=>out.regen(),get:out.get,clear:()=>{st.rows=[{q:'',dx:'',spec:'',st:''}];st.summary='';if(o.summary)$('.sumw textarea',host).value='';drawRows();out.regen(true)}};
   builders.push(b);return b}
 
 /* ---------- consult: identifying information ---------- */
@@ -649,7 +676,7 @@ function IdBuilder(host,id,outHost){const st=draft.id;
   const gen=()=>{let s=opener()+((st.living||'').trim()?' '+fill(st.living.trim()):'')+'.';const rest=IDF.slice(1).map(f=>sent(fill(st[f[0]]||''))).filter(Boolean);return[s,...rest].join(' ')};
   st.ui=st.ui||{};const out=OutBox(outHost||$('.outw',host),st.ui,gen,'Identifying Information');
   host.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;st[k]=e.target.value;out.regen()});
-  const b={id,refresh:()=>out.regen(),get:out.get,clear:()=>{IDF.forEach(f=>st[f[0]]='');$$('[data-k]',host).forEach(i=>i.value='');out.regen(true)}};builders.push(b);return b}
+  const b={rst:out.rst,id,refresh:()=>out.regen(),get:out.get,clear:()=>{IDF.forEach(f=>st[f[0]]='');$$('[data-k]',host).forEach(i=>i.value='');out.regen(true)}};builders.push(b);return b}
 
 /* ---------- consult: impression paragraph ---------- */
 function ImpBuilder(host,id,mseId,outHost){const st=draft.imp;
@@ -681,7 +708,7 @@ function ImpBuilder(host,id,mseId,outHost){const st=draft.imp;
   labels();out=OutBox(outHost||$('.outw',host),st.ui,gen,'Impression');
   host.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;st[k]=e.target.value;out.regen()});
   $('.frommse',host).onclick=()=>{const m=draft.mse[mseId];const s=m?mseSummary(m):'';if(!s)return toast('Make MSE selections first');st.assess=s;$('[data-k=assess]',host).value=s;out.regen()};
-  const b={id,refresh:()=>{labels();out.regen()},get:out.get,clear:()=>{for(const k of['hx','living','pres','conc','assess','coll','pic','diff'])st[k]='';renderNotes()}};builders.push(b);return b}
+  const b={rst:out.rst,id,refresh:()=>{labels();out.regen()},get:out.get,clear:()=>{for(const k of['hx','living','pres','conc','assess','coll','pic','diff'])st[k]='';renderNotes()}};builders.push(b);return b}
 
 /* ---------- datalists ---------- */
 function makeLists(){const L={sexlist:['female','male'],dxlist:[...new Set([...Object.keys(db.dxUsed),...DX])],speclist:SPEC,stlist:STAT,
@@ -710,36 +737,39 @@ const CONSULT=[{k:'c.id',h:'Identifying Information',type:'id'},{k:'c.rfr',h:'Re
  {k:'c.imp',h:'Impression',type:'imp'},{k:'c.dx',h:'Diagnosis',type:'dx'},{k:'c.plan',h:'Plan',type:'ed',chips:['Plan']}];
 const SECT={};
 function renderNote(view,cfg){const root=$('#v-'+view);
+  cfg.forEach(x=>SECTION_H[x.h||x.title]=x.h||x.title);
   const links=cfg.map(s=>`<a href="#${view}" data-to="${s.k}">${esc(s.h||s.title)}</a>`).join('');
   root.innerHTML=`<div class="notewrap"><nav class="side" aria-label="Sections"><span class="sidecap">${view==='consult'?'Consult note':'Progress note'}</span>${links}</nav><div class="notecol"><nav class="jump scroll" aria-label="Sections">${links}</nav>`+
-   cfg.map(s=>(s.cerner?`<div class="cerner">${esc(s.cerner)}</div>`:'')+`<section class="card" data-k="${s.k}"><header><h3>${esc(s.h||s.title)}</h3></header><div class="body"><div class="mid"></div><div class="right"><div class="outslot"></div><div class="acts"><button type="button" class="btn quiet clr">Clear</button><button type="button" class="btn pri cp">Copy</button></div></div></div></section>`).join('')+`</div></div>`;
+   cfg.map(s=>(s.cerner?`<div class="cerner">${esc(s.cerner)}</div>`:'')+`<section class="card" data-k="${s.k}"><header><h3>${esc(s.h||s.title)}</h3></header><div class="body"></div></section>`).join('')+
+   `</div><aside class="notebox" aria-label="Note"><div class="nbhead"><h3>Note</h3><span class="muted small">Sections add here at the cursor</span></div><div class="nbed"></div><div class="acts"><button type="button" class="btn quiet nclr">Clear</button><button type="button" class="btn pri ncp">Copy</button></div></aside></div>`;
   const go=k=>$(`.card[data-k="${k}"]`,root).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   $$('.jump a,.side a',root).forEach(a=>a.onclick=e=>{e.preventDefault();go(a.dataset.to)});
   const io=new IntersectionObserver(es=>{for(const en of es)if(en.isIntersecting){const k=en.target.dataset.k;$$('.side a',root).forEach(a=>a.classList.toggle('on',a.dataset.to===k))}},{rootMargin:'-140px 0px -55% 0px'});
-  cfg.forEach(s=>{const card=$(`[data-k="${s.k}"]`,root),mid=$('.mid',card),slot=$('.outslot',card);let api;io.observe(card);
-    if(s.type==='ed'){const ed=Editor(slot,{chips:s.chips,chipHost:mid,one:s.one,label:s.h||s.title,placeholder:s.ph||'',onChange:v=>{draft.ed[s.k]=v;saveDraft()}});ed.set(draft.ed[s.k]||'');api={get:ed.get,clear:()=>{ed.set('');draft.ed[s.k]='';saveDraft()}}}
-    else if(s.type==='mse')api=MseBuilder(mid,s.k,slot);
-    else if(s.type==='dx')api=DxBuilder(mid,s.k,{summary:s.summary},slot);
-    else if(s.type==='id')api=IdBuilder(mid,s.k,slot);
-    else if(s.type==='imp')api=ImpBuilder(mid,s.k,'c.mse',slot);
-    SECT[s.k]={...api,h:s.h};
-    $('.cp',card).onclick=async()=>{const t=api.get().trim();if(!t)return toast('Nothing to copy yet');const ok=await copyText(t);toast(ok?`Copied ${s.h||s.title}`:'Copy failed — select the text and press Ctrl+C');if(ok)learn(t)};
-    armed($('.clr',card),()=>api.clear())})}
-function renderNotes(){builders.length=0;for(let i=editors.length-1;i>=0;i--)if(!editors[i].ta.isConnected||editors[i].ta.closest('#v-progress,#v-consult'))editors.splice(i,1);
+  const ne=NOTE[view]=Editor($('.nbed',root),{fixed:1,label:'Note',placeholder:'Click phrases and Add buttons, or type here. Dot shortcuts work too, e.g. .dsi then space.',onChange:v=>{draft.note[view]=v;saveDraft();relabel(view)}});
+  ne.set(draft.note[view]||'');
+  $('.ncp',root).onclick=async()=>{const t=ne.get().trim();if(!t)return toast('Nothing to copy yet');const ok=await copyText(t);toast(ok?'Copied note':'Copy failed — select the text and press Ctrl+C');if(ok)learn(t)};
+  armed($('.nclr',root),()=>{ne.set('');draft.note[view]='';saveDraft();relabel(view)});
+  cfg.forEach(s=>{const card=$(`[data-k="${s.k}"]`,root),body=$('.body',card);let api;io.observe(card);
+    if(s.type==='ed'){ChipBar(body,s.chips);return}
+    if(s.type==='mse')api=MseBuilder(body,s.k);
+    else if(s.type==='dx')api=DxBuilder(body,s.k,{summary:s.summary});
+    else if(s.type==='id')api=IdBuilder(body,s.k);
+    else if(s.type==='imp')api=ImpBuilder(body,s.k,'c.mse');
+    api.view=view;if(api.rst)armed(api.rst,()=>api.clear())})}
+function renderNotes(){builders.length=0;chipBars.length=0;outBoxes.length=0;for(let i=editors.length-1;i>=0;i--)if(!editors[i].ta.isConnected||editors[i].ta.closest('#v-progress,#v-consult'))editors.splice(i,1);
   renderNote('progress',PROGRESS);renderNote('consult',CONSULT);syncPt();setTimeout(()=>editors.forEach(e=>e.autosize()),0)}
-function noteText(cfg){return cfg.map(s=>{const t=SECT[s.k].get().trim();if(!t)return'';return db.settings.headings&&s.h?s.h+'\n'+t:t}).filter(Boolean).join('\n\n')}
 
 /* ---------- patient bar ---------- */
 function syncPt(){$$('#pron button').forEach(b=>b.classList.toggle('on',b.dataset.v===draft.pt.pron));$('#age').value=draft.pt.age;$('#sex').value=draft.pt.sex;$('#open').value=draft.pt.open}
-const ptChanged=()=>{saveDraft();makeLists();builders.forEach(b=>b.refresh&&b.refresh());editors.forEach(e=>{e.renderChips();if(document.activeElement===e.ta)e.paint()})};
+const ptChanged=()=>{saveDraft();makeLists();builders.forEach(b=>b.refresh&&b.refresh());refreshChips();editors.forEach(e=>{if(document.activeElement===e.ta)e.paint()})};
 $('#pron').onclick=e=>{const b=e.target.closest('button');if(!b)return;draft.pt.pron=b.dataset.v;const sx=draft.pt.sex;if(sx==='female'&&b.dataset.v==='he')draft.pt.sex='male';else if(sx==='male'&&b.dataset.v==='she')draft.pt.sex='female';syncPt();ptChanged()};
 ['age','sex','open'].forEach(k=>$('#'+k).addEventListener('input',e=>{draft.pt[k]=e.target.value;ptChanged()}));
-$('#copyall').onclick=async()=>{const v=location.hash==='#consult'?CONSULT:PROGRESS;const t=noteText(v);if(!t)return toast('Nothing to copy yet');const ok=await copyText(t);toast(ok?'Copied whole note':'Copy failed');if(ok)learn(t)};
+$('#copyall').onclick=async()=>{const v=location.hash==='#consult'?'consult':'progress';const t=(NOTE[v]?NOTE[v].get():'').trim();if(!t)return toast('Nothing to copy yet');const ok=await copyText(t);toast(ok?'Copied note':'Copy failed');if(ok)learn(t)};
 armed($('#newpt'),()=>{draft=newDraft();try{sessionStorage.removeItem(SS)}catch(e){}renderNotes();toast('Cleared for a new patient')});
 
 /* ---------- library view ---------- */
 let libSel=null;
-function libChanged(){persist();scheduleModel();editors.forEach(e=>e.renderChips())}
+function libChanged(){persist();scheduleModel();refreshChips()}
 function renderLibrary(){const root=$('#v-library');
   root.innerHTML=`<div class="libbar"><input id="lq" type="search" placeholder="Search shortcuts, titles and text" aria-label="Search library"><select id="lsec" aria-label="Section"><option value="">All sections</option>${SECTIONS.map(s=>`<option>${s}</option>`).join('')}</select><button type="button" class="btn pri" id="lnew">New phrase</button><label class="btn">Import<input type="file" id="limp" accept=".json,.csv,.txt" hidden></label><button type="button" class="btn" id="lexj">Export JSON</button><button type="button" class="btn" id="lexc">Export CSV</button><button type="button" class="btn quiet" id="lreset">Reset to starter set</button></div><p class="muted small" id="lcount" style="margin:0 0 8px"></p><div class="libgrid"><div class="liblist" id="llist"></div><div class="libedit" id="ledit"></div></div>`;
   $('#lq').oninput=drawList;$('#lsec').onchange=drawList;
@@ -807,8 +837,8 @@ function renderOptions(){const root=$('#v-options');const S=db.settings;
   root.innerHTML=`<div class="grid2"><section class="card"><header><h3>Defaults</h3></header><div class="body" style="display:grid;gap:12px">
    <label><span class="fl">Pronouns for a new patient</span><select id="op-pron">${['she','he','they'].map(p=>`<option value="${p}"${S.pron===p?' selected':''}>${cap(p)}</option>`).join('')}</select></label>
    <label><span class="fl">Appearance</span><div class="seg" id="op-theme" role="group" aria-label="Appearance">${[['system','Match system'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button type="button" data-v="${v}"${S.theme===v?' class="on"':''}>${l}</button>`).join('')}</div></label>
-   <label class="check"><input type="checkbox" id="op-head"${S.headings?' checked':''}> Include section headings in “Copy whole note”</label>
-   <p class="muted small" style="margin:0">Section Copy buttons never include headings, so text drops straight into the matching spot in your Cerner template.</p></div></section>
+   <label class="check"><input type="checkbox" id="op-head"${S.addHeadings?' checked':''}> Put the section heading above text added from the MSE, Impression, Diagnosis and Identifying Information sections</label>
+   <p class="muted small" style="margin:0">Leave this off if your Cerner template already has those headings.</p></div></section>
    <section class="card"><header><h3>Privacy</h3></header><div class="body"><p style="margin-top:0">NoteForge runs only in this browser. Your phrase library, presets and training text are saved here. The note you are writing is kept only until this tab closes or you press <b>New patient</b>.</p><p class="muted small">Library and presets do not move between computers by themselves: use Export and Import.</p><button type="button" class="btn quiet" id="op-wipe">Erase all NoteForge data in this browser</button></div></section></div>
    <section class="card"><header><h3>Keyboard</h3></header><div class="body"><table class="keys">
    <tr><td><kbd>.</kbd> + shortcut + <kbd>Space</kbd></td><td>Expand a phrase, e.g. <code>.dsi</code></td></tr>
@@ -819,7 +849,7 @@ function renderOptions(){const root=$('#v-options');const S=db.settings;
    <tr><td><kbd>Esc</kbd></td><td>Hide the suggestion or the phrase list</td></tr></table></div></section>`;
   $('#op-pron').onchange=e=>{S.pron=e.target.value;persist()};
   $('#op-theme').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.theme=b.dataset.v;persist();applyTheme();$$('#op-theme button').forEach(x=>x.classList.toggle('on',x===b))};
-  $('#op-head').onchange=e=>{S.headings=e.target.checked;persist()};
+  $('#op-head').onchange=e=>{S.addHeadings=e.target.checked;persist();builders.forEach(b=>b.refresh&&b.refresh())};
   armed($('#op-wipe'),()=>{try{localStorage.removeItem(LS);sessionStorage.removeItem(SS)}catch(e){}location.reload()})}
 
 function applyTheme(){const t=db.settings.theme;if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme}

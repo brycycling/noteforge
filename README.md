@@ -14,6 +14,6 @@ Open `index.html` in a browser. Nothing is sent anywhere: the phrase library, pr
 - **Plan writer**: one-click plan lines (MHA status, capacity, medications, delirium measures, follow-up).
 - **Library**: searchable, editable, import/export as JSON or CSV.
 
-Each section copies as plain text without a heading, so it pastes straight into the matching spot in a Cerner template. Fields the template already fills (PRNs, medications, labs, vitals) are not generated.
+Every section adds to one shared note box on the right: phrase buttons insert at the cursor, and the MSE, impression, diagnosis and identifying-information builders have an **Add to note** button (which becomes **Update in note** and replaces its earlier text). Copy the note as plain text with one click. Fields the template already fills (PRNs, medications, labs, vitals) are not generated.
 
 © Bryan Chow 2026
