@@ -12,8 +12,9 @@ Open `index.html` in a browser. Nothing is sent anywhere: the phrase library, pr
 - **Impression / diagnosis writer**: diagnosis rows with qualifier, specifier and status (`Diagnosis - status`), plus a summary line.
 - **Consult impression writer**: assembles the identifying line, presentation, assessment (can be filled from the MSE), collateral, clinical picture, differential and risk statement.
 - **Plan writer**: one-click plan lines (MHA status, capacity, medications, delirium measures, follow-up).
+- **Templates**: Progress note and Consult note are built in; duplicate one or make a new template, then name it, reorder sections, pick each section's type (phrase buttons, MSE, impression, diagnosis list, identifying information, impression paragraph, or a Cerner-filled reminder) and choose which phrase categories it shows.
 - **Library**: searchable, editable, import/export as JSON or CSV.
 
-Every section adds to one shared note box on the right: phrase buttons insert at the cursor, and the MSE, impression, diagnosis and identifying-information builders have an **Add to note** button (which becomes **Update in note** and replaces its earlier text). Copy the note as plain text with one click. Fields the template already fills (PRNs, medications, labs, vitals) are not generated.
+There is one note page and one note box; the chosen template decides which sections appear. Every section adds to the note box on the right: phrase buttons insert at the cursor, and the MSE, impression, diagnosis and identifying-information builders have an **Add to note** button (which becomes **Update in note** and replaces its earlier text). Copy the note as plain text with one click. Fields the template already fills (PRNs, medications, labs, vitals) are not generated.
 
 © Bryan Chow 2026
