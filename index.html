@@ -76,7 +76,13 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .jump a:hover{color:var(--acc);border-color:var(--acc)}
 .card{border:1px solid var(--line);border-radius:12px;background:var(--bg);margin:0 0 14px;scroll-margin-top:120px}
 .card>header{display:flex;align-items:center;gap:8px;padding:10px 12px 10px 16px;border-bottom:1px solid var(--line);background:var(--zone);border-radius:12px 12px 0 0;flex-wrap:wrap}
-.card>header h3{font-size:17px}
+.card>header h3{font-size:17px;flex:1}
+.tog{cursor:pointer;user-select:none}.tog:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.chev{width:20px;height:20px;color:var(--mut);transition:transform .15s}
+.card.collapsed .chev{transform:rotate(-90deg)}
+.card.collapsed>.body{display:none}.card.collapsed>header{border-bottom:0;border-radius:12px}
+.colall{padding:12px 12px 0;display:flex;gap:14px}.colall .link{text-decoration:none;color:var(--mut)}.colall .link:hover{color:var(--acc)}
+@media(prefers-reduced-motion:reduce){.chev{transition:none}}
 .card .body{padding:12px 16px 16px}
 .cerner{font-size:13px;color:var(--mut);border:1px dashed var(--line);border-radius:10px;padding:8px 14px;margin:0 0 14px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
@@ -785,14 +791,18 @@ if(!Array.isArray(db.templates))db.templates=[];
 const allT=()=>[...PRESET_T,...db.templates];
 const curT=()=>allT().find(t=>t.id===db.settings.template)||PRESET_T[0];
 const BKEY={mse:'mse',dxsum:'impdx',dxlist:'dx',idinfo:'id',impara:'imp'};
+const colSet=()=>new Set(db.settings.collapsed||[]);
 function renderNote(){const view='note',root=$('#v-note'),T=curT(),cfg=T.sections.map((x,n)=>({...x,k:'s'+n}));
   const opts=allT().map(t=>`<option value="${esc(t.id)}"${t.id===T.id?' selected':''}>${esc(t.name)}</option>`).join('');
   const links=cfg.filter(x=>x.type!=='cerner'&&x.type!=='text').map(s=>`<a href="#note" data-to="${s.k}">${esc(s.h)}</a>`).join('');
-  root.innerHTML=`<div class="notewrap"><nav class="side" aria-label="Sections"><div class="tsel"><span class="sidecap" style="padding:0">Template</span><select class="tpick" aria-label="Template">${opts}</select><a href="#templates">Edit templates</a></div>${links}</nav><div class="notecol"><div class="tmpl-top"><span class="muted small">Template</span><select class="tpick" aria-label="Template">${opts}</select><a class="small" href="#templates">Edit</a></div><nav class="jump scroll" aria-label="Sections">${links}</nav>`+
-   cfg.map(s=>s.type==='text'?'':s.type==='cerner'?`<div class="cerner">${esc(s.h)}</div>`:`<section class="card" data-k="${s.k}"><header><h3>${esc(s.h)}</h3></header><div class="body"></div></section>`).join('')+
+  root.innerHTML=`<div class="notewrap"><nav class="side" aria-label="Sections"><div class="tsel"><span class="sidecap" style="padding:0">Template</span><select class="tpick" aria-label="Template">${opts}</select><a href="#templates">Edit templates</a></div>${links}<div class="colall"><button type="button" class="link small" data-c="1">Collapse all</button><button type="button" class="link small" data-c="0">Expand all</button></div></nav><div class="notecol"><div class="tmpl-top"><span class="muted small">Template</span><select class="tpick" aria-label="Template">${opts}</select><a class="small" href="#templates">Edit</a></div><nav class="jump scroll" aria-label="Sections">${links}</nav>`+
+   cfg.map(s=>s.type==='text'?'':s.type==='cerner'?`<div class="cerner">${esc(s.h)}</div>`:`<section class="card${colSet().has(s.h)?' collapsed':''}" data-k="${s.k}" data-h="${esc(s.h)}"><header class="tog" role="button" tabindex="0" aria-expanded="${!colSet().has(s.h)}"><h3>${esc(s.h)}</h3><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></header><div class="body"></div></section>`).join('')+
    `</div><aside class="notebox" aria-label="Note"><div class="nbhead"><h3>Note</h3><span class="muted small">Each section goes in its place in the template</span></div><div class="nbed"></div><div class="acts"><button type="button" class="btn quiet nclr">Clear</button><button type="button" class="btn pri ncp">Copy</button></div></aside></div>`;
   $$('.tpick',root).forEach(sel=>sel.onchange=()=>{db.settings.template=sel.value;persist();renderNotes()});
-  const go=k=>$(`.card[data-k="${k}"]`,root).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  const setCol=(card,c)=>{card.classList.toggle('collapsed',c);$('.tog',card).setAttribute('aria-expanded',!c);const S=colSet();c?S.add(card.dataset.h):S.delete(card.dataset.h);db.settings.collapsed=[...S];persist();if(!c)requestAnimationFrame(()=>editors.forEach(e=>e.ta.isConnected&&e.autosize()))};
+  $$('.card .tog',root).forEach(h=>{const card=h.closest('.card');h.onclick=()=>setCol(card,!card.classList.contains('collapsed'));h.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();h.click()}}});
+  $$('.colall button',root).forEach(b=>b.onclick=()=>$$('.card[data-h]',root).forEach(c=>setCol(c,b.dataset.c==='1')));
+  const go=k=>{const c=$(`.card[data-k="${k}"]`,root);if(c.classList.contains('collapsed'))setCol(c,false);c.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
   $$('.jump a,.side a[data-to]',root).forEach(a=>a.onclick=e=>{e.preventDefault();go(a.dataset.to)});
   const io=new IntersectionObserver(es=>{for(const en of es)if(en.isIntersecting){const k=en.target.dataset.k;$$('.side a',root).forEach(a=>a.classList.toggle('on',a.dataset.to===k))}},{rootMargin:'-140px 0px -55% 0px'});
   const ne=NOTE[view]=Editor($('.nbed',root),{fixed:1,label:'Note',placeholder:'Click phrases and Add buttons, or type here. Dot shortcuts work too, e.g. .dsi then space.',onChange:v=>{draft.note[view]=v;saveDraft();relabel(view)}});
