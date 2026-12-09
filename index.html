@@ -65,6 +65,7 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:va
 input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,.btn:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);font:500 14px Inter,sans-serif;cursor:pointer;white-space:nowrap;text-decoration:none}
 .btn:hover{border-color:var(--acc)}
+.btn[hidden]{display:none}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:var(--accink)}
 .btn.quiet{background:none;border-color:transparent;color:var(--mut)}
 .btn.quiet:hover{color:var(--ink);border-color:var(--line)}
@@ -539,7 +540,7 @@ function choosePicks(text){const re=/\{([^{}]*\|[^{}]*)\}/g;const groups=[...tex
     const done=()=>{let i=0;const out=text.replace(re,()=>sels[i++].value);m.hidden=true;m.innerHTML='';m.onkeydown=null;res(out)};
     $('form',m).onsubmit=e=>{e.preventDefault();done()};
     m.onkeydown=e=>{if(e.key==='Escape'||(e.key==='Enter'&&e.target.tagName==='SELECT')){e.preventDefault();done()}}})}
-function insertAt(ed,start,end,text){const ta=ed.ta;ta.focus();ta.setSelectionRange(start,end);busy=true;let ok=false;
+function insertAt(ed,start,end,text,silent){const ta=ed.ta;if(silent){ta.setRangeText(text,start,end,'preserve');ed.changed();return}ta.focus();ta.setSelectionRange(start,end);busy=true;let ok=false;
   try{ok=document.execCommand('insertText',false,text)}catch(e){}busy=false;if(!ok)ta.setRangeText(text,start,end,'end');ed.changed()}
 async function expand(ed,ent,start,end){const text=await choosePicks(fill(ent.body));insertAt(ed,start,end,text);
   const ta=ed.ta,j=ta.value.indexOf('***',start);if(j>=0&&j<start+text.length){ta.setSelectionRange(j,j+3);ed.paint()}}
@@ -599,22 +600,22 @@ const viewOf=el=>'note';
 const fixedLines=x=>(x.text||'').split('\n').map(l=>l.trim()).filter(Boolean);
 function skeleton(T,ph){return T.sections.filter(x=>x.type!=='cerner').map(x=>x.type==='text'?(x.text||''):(ph?`[${x.h}]`:'')).join('\n')}
 const isSkeleton=v=>!v.trim()||allT().some(t=>skeleton(t).trim()===v.trim());
-function caretInsert(ed,text){const ta=ed.ta,v=ed.get();let p=ed.touched?ta.selectionStart:v.length,q=ed.touched?ta.selectionEnd:p;
-  const before=v.slice(0,p);const pre=!before.trim()?'':before.endsWith('\n')?'':'\n';insertAt(ed,p,q,pre+text);return p+pre.length}
+function caretInsert(ed,text,silent){const ta=ed.ta,v=ed.get();let p=ed.touched?ta.selectionStart:v.length,q=ed.touched?ta.selectionEnd:p;
+  const before=v.slice(0,p);const pre=!before.trim()?'':before.endsWith('\n')?'':'\n';insertAt(ed,p,q,pre+text,silent);return p+pre.length}
 /* put text at the end of section n's place in the note: after the fixed text before it, before the fixed text after it */
-function sectionInsert(ed,n,text,old){const v=ed.get();
-  if(old){const i=v.indexOf(old);if(i>=0){insertAt(ed,i,i+old.length,text);return i}}
-  const S=curT().sections;if(n==null||!S[n])return caretInsert(ed,text);
+function sectionInsert(ed,n,text,old,silent){const v=ed.get();
+  if(old){const i=v.indexOf(old);if(i>=0){insertAt(ed,i,i+old.length,text,silent);return i}}
+  const S=curT().sections;if(n==null||!S[n])return caretInsert(ed,text,silent);
   const lines=v.split('\n');let pos=-1;
-  for(let j=0;j<n;j++){const x=S[j];if(x.type!=='text')continue;for(const fl of fixedLines(x)){let k=pos+1;while(k<lines.length&&lines[k].trim()!==fl)k++;if(k>=lines.length)return caretInsert(ed,text);pos=k}}
+  for(let j=0;j<n;j++){const x=S[j];if(x.type!=='text')continue;for(const fl of fixedLines(x)){let k=pos+1;while(k<lines.length&&lines[k].trim()!==fl)k++;if(k>=lines.length)return caretInsert(ed,text,silent);pos=k}}
   let end=lines.length;const nx=S.slice(n+1).find(x=>x.type==='text'&&fixedLines(x).length);
   if(nx){const fl=fixedLines(nx)[0];let k=pos+1;while(k<lines.length&&lines[k].trim()!==fl)k++;if(k<lines.length)end=k}
   let last=-1;for(let k=pos+1;k<end;k++)if(lines[k].trim())last=k;
   const off=k=>lines.slice(0,k).reduce((a,l)=>a+l.length+1,0);
-  if(last>=0){const at=off(last)+lines[last].length;insertAt(ed,at,at,'\n'+text);return at+1}
-  if(end>pos+1){const at=off(pos+1);insertAt(ed,at,at+lines[pos+1].length,text);return at}
-  if(end<lines.length){const at=off(end);insertAt(ed,at,at,text+'\n');return at}
-  const at=v.length,pre=v&&!v.endsWith('\n')?'\n':'';insertAt(ed,at,at,pre+text);return at+pre.length}
+  if(last>=0){const at=off(last)+lines[last].length;insertAt(ed,at,at,'\n'+text,silent);return at+1}
+  if(end>pos+1){const at=off(pos+1);insertAt(ed,at,at+lines[pos+1].length,text,silent);return at}
+  if(end<lines.length){const at=off(end);insertAt(ed,at,at,text+'\n',silent);return at}
+  const at=v.length,pre=v&&!v.endsWith('\n')?'\n':'';insertAt(ed,at,at,pre+text,silent);return at+pre.length}
 function addToNote(view,text,old,n){const ed=NOTE[view];if(!ed)return;sectionInsert(ed,n,text,old)}
 function ChipBar(host,sections,n){const el=document.createElement('div');el.className='chips';host.appendChild(el);
   const c={render:()=>{if(!el.isConnected)return;const items=db.library.filter(e=>e.pinned&&sections.includes(e.section));
@@ -622,15 +623,25 @@ function ChipBar(host,sections,n){const el=document.createElement('div');el.clas
   el.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const ent=db.library.find(x=>x.id===b.dataset.id);const ed=NOTE[viewOf(el)];if(!ent||!ed)return;choosePicks(fill(ent.body)).then(text=>{const st=sectionInsert(ed,n,text);const ta=ed.ta,j=ta.value.indexOf('***',st);ta.focus();if(j>=0&&j<st+text.length){ta.setSelectionRange(j,j+3)}else{const e2=st+text.length;ta.setSelectionRange(e2,e2)}ed.paint()})});
   c.render();chipBars.push(c);return c}
 const refreshChips=()=>{editors.forEach(e=>e.renderChips());chipBars.forEach(c=>c.render())};
-function OutBox(host,st,gen,label='Section'){label=curHeading||label;const secN=curIndex;
+function OutBox(host,st,gen,label='Section',auto=false){label=curHeading||label;const secN=curIndex;
   const prev=document.createElement('div');prev.className='prev';prev.setAttribute('aria-label',label+' preview');host.appendChild(prev);
-  const acts=document.createElement('div');acts.className='acts';acts.innerHTML=`<button type="button" class="btn quiet rst">Reset</button><button type="button" class="btn pri addn">Add to note</button>`;host.appendChild(acts);
-  const btn=$('.addn',acts);
+  const acts=document.createElement('div');acts.className='acts';acts.innerHTML=`${auto?'<span class="muted small autonote" style="margin-right:auto"></span>':''}<button type="button" class="btn quiet rst">Reset</button><button type="button" class="btn pri addn">Add to note</button>`;host.appendChild(acts);
+  const btn=$('.addn',acts),an=$('.autonote',acts);
   const block=()=>gen().trim();
-  const regen=()=>{const t=gen();prev.textContent=t||'Choose options above. A preview appears here.';prev.classList.toggle('empty',!t);
-    const ed=NOTE[viewOf(host)];btn.textContent=st.ins&&ed&&ed.get().includes(st.ins)?'Update in note':'Add to note';saveDraft()};
-  btn.onclick=()=>{const t=block();if(!t)return toast('Nothing to add yet');const view=viewOf(host);addToNote(view,t,st.ins,secN);st.ins=t;regen();toast(label+' added to the note')};
-  regen();outBoxes.push({host,regen});return{regen,get:()=>gen(),rst:$('.rst',acts)}}
+  const inNoteNow=()=>{const ed=NOTE[viewOf(host)];return !!(st.ins&&ed&&ed.get().includes(st.ins))};
+  const label2=()=>{const t=gen();prev.textContent=t||'Choose options above. A preview appears here.';prev.classList.toggle('empty',!t);
+    const here=inNoteNow(),lost=!!st.ins&&!here;
+    btn.textContent=here?'Update in note':lost?'Add again':'Add to note';btn.hidden=auto&&!lost;
+    if(an)an.textContent=lost?'You edited this in the note, so it no longer updates by itself.':'Updates the note as you choose.';saveDraft()};
+  let syncT;
+  const sync=()=>{const ed=NOTE[viewOf(host)];if(!ed)return;const t=block(),here=inNoteNow();
+    if(st.ins&&!here)return label2();
+    if(!t){if(here){const v=ed.get(),i=v.indexOf(st.ins);let a=i,b=i+st.ins.length;if(v[b]==='\n')b++;insertAt(ed,a,b,'',true)}st.ins='';return label2()}
+    if(t===st.ins)return label2();
+    sectionInsert(ed,secN,t,here?st.ins:null,true);st.ins=t;label2()};
+  btn.onclick=()=>{const t=block();if(!t)return toast('Nothing to add yet');const view=viewOf(host);addToNote(view,t,inNoteNow()?st.ins:null,secN);st.ins=t;label2();toast(label+' added to the note')};
+  label2();outBoxes.push({host,regen:label2});
+  return{regen:()=>{label2();if(auto){clearTimeout(syncT);syncT=setTimeout(sync,200)}},get:()=>gen(),rst:$('.rst',acts)}}
 const SECTION_H={};
 
 /* ---------- MSE builder ---------- */
@@ -687,7 +698,7 @@ function MseBuilder(host,id,outHost){
   const drawPresets=()=>{presel.innerHTML='<option value="">My presets…</option>'+Object.keys(db.msePresets).sort().map(n=>`<option>${esc(n)}</option>`).join('')};
   const drawLines=()=>{lines.innerHTML=MSE.map(l=>`<div class="mline"><div class="mlab">${esc(l.label)}</div><div>${l.sent.flat().map(g=>`<div class="grp">${g.o.map(o=>`<button type="button" class="chip${arr(st.sel[g.id]).includes(o)?' on':''}" data-g="${g.id}" data-v="${esc(o)}">${esc(fill(o))}</button>`).join('')}</div>`).join('')}<input class="cust" data-l="${l.id}" value="${esc(st.custom[l.id]||'')}" placeholder="Add your own wording to this line" aria-label="Extra wording for ${esc(l.label)}"></div></div>`).join('')};
   drawPresets();drawLines();
-  const out=OutBox(outHost||$('.outw',host),st,()=>mseText(st),'MSE');
+  const out=OutBox(outHost||$('.outw',host),st,()=>mseText(st),'MSE',true);
   const apply=p=>{st.sel=JSON.parse(JSON.stringify(p.sel||{}));st.custom={...(p.custom||{})};drawLines();out.regen(true);dirty()};
   const dirty=()=>builders.forEach(b=>b.onMse&&b.onMse(id));
   lines.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const g=GROUPS[b.dataset.g],v=b.dataset.v;
@@ -826,7 +837,7 @@ function renderNote(){const view='note',root=$('#v-note'),T=curT(),cfg=T.section
   const ne=NOTE[view]=Editor($('.nbed',root),{fixed:1,label:'Note',placeholder:'Click phrases and Add buttons, or type here. Dot shortcuts work too, e.g. .dsi then space.',onChange:v=>{draft.note[view]=v;saveDraft();relabel(view)}});
   ne.set(draft.note[view]||'');if(isSkeleton(ne.get())&&ne.get()!==skeleton(T)){ne.set(skeleton(T));draft.note[view]=ne.get();saveDraft()}
   $('.ncp',root).onclick=async()=>{const t=ne.get().trim();if(!t)return toast('Nothing to copy yet');const ok=await copyText(t.replace(/\n{3,}/g,'\n\n'));toast(ok?'Copied note':'Copy failed — select the text and press Ctrl+C');if(ok)learn(t)};
-  armed($('.nclr',root),()=>{ne.set(skeleton(curT()));draft.note[view]=ne.get();saveDraft();relabel(view)});
+  armed($('.nclr',root),()=>{[...Object.values(draft.mse||{}),...Object.values(draft.dx||{}),draft.id&&draft.id.ui,draft.imp&&draft.imp.ui].forEach(x=>{if(x)x.ins=''});ne.set(skeleton(curT()));draft.note[view]=ne.get();saveDraft();relabel(view)});
   cfg.forEach((s,n)=>{if(s.type==='cerner'||s.type==='text')return;const card=$(`[data-k="${s.k}"]`,root),body=$('.body',card);let api;io.observe(card);
     if(s.type==='phrases'){ChipBar(body,s.chips||[],n);return}
     curHeading=s.h;curIndex=n;
