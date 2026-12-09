@@ -24,7 +24,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
 h1,h2,h3,h4{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;margin:0;line-height:1.15}
 .scroll{overflow-x:auto}
-.top{background:#1240e0;color:#fff;display:flex;align-items:center;gap:20px;padding:0 max(3vw,14px);position:sticky;top:0;z-index:20;flex-wrap:wrap}
+.top{background:#1240e0;color:#fff;display:flex;align-items:center;gap:20px;padding:0 max(3vw,14px);position:relative;z-index:21;flex-wrap:wrap}
 .brand{font:600 20px/1 "Space Grotesk",sans-serif;padding:14px 0;white-space:nowrap}
 .brand{display:flex;align-items:center;gap:9px}.logo{border-radius:7px;box-shadow:0 0 0 1.5px rgba(255,255,255,.55)}
 .brand span{font:400 13px Inter,sans-serif;opacity:.8;margin-left:8px}
@@ -32,7 +32,8 @@ h1,h2,h3,h4{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;margin:
 .tabs a{color:#fff;text-decoration:none;padding:15px 12px 13px;border-bottom:3px solid transparent;white-space:nowrap;font-size:15px;opacity:.85;flex:none}
 .tabs a.on{border-color:#fff;opacity:1;font-weight:600}
 .tabs a:focus-visible{outline:2px solid #fff;outline-offset:-4px}
-.ptbar{background:var(--zone);border-bottom:1px solid var(--line);display:flex;flex-wrap:nowrap;gap:12px;align-items:center;padding:6px max(3vw,14px);position:sticky;top:52px;z-index:15}
+.ptbar{background:var(--zone);border-bottom:1px solid var(--line);display:flex;flex-wrap:nowrap;gap:12px;align-items:center;padding:6px max(3vw,14px)}
+.chrome{position:sticky;top:0;z-index:20}
 .ptbar[hidden]{display:none}
 .ptbar label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mut)}
 .ptbar input{width:auto}
@@ -162,7 +163,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:10px 0 28px}
 .ed.fixed textarea{min-height:100%}
 .prev{white-space:pre-wrap;font-size:14px;line-height:1.55;background:var(--zone);border-radius:8px;padding:10px 12px;margin-top:12px}
 .prev.empty{color:var(--mut)}
-@media(max-width:1099px){.top{position:static}.ptbar{position:static;flex-wrap:wrap}.tmpl-top{display:flex;gap:8px;align-items:center;margin-bottom:12px}.tmpl-top select{width:auto}.notebox{order:-1;position:sticky;top:0;z-index:12;box-shadow:0 6px 16px rgba(0,0,0,.08)}}
+@media(max-width:1099px){.chrome{position:static}.ptbar{flex-wrap:wrap}.tmpl-top{display:flex;gap:8px;align-items:center;margin-bottom:12px}.tmpl-top select{width:auto}.notebox{order:-1;position:sticky;top:0;z-index:12;box-shadow:0 6px 16px rgba(0,0,0,.08)}}
 .mid:empty{display:none}
 .outslot>.outhead:first-child{margin-top:0}
 @media(min-width:1100px){
@@ -193,6 +194,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:10px 0 28px}
 </style>
 </head>
 <body>
+<div class="chrome">
 <header class="top">
   <div class="brand"><img class="logo" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231240e0'/%3E%3Cpath d='M19 9h19l11 11v33a3 3 0 0 1-3 3H19a3 3 0 0 1-3-3V12a3 3 0 0 1 3-3z' fill='%23fff'/%3E%3Cpath d='M38 9v8a3 3 0 0 0 3 3h8z' fill='%23b9c7ff'/%3E%3Cpath d='M22 18h11M22 24h8' stroke='%23b9c7ff' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M33 27c1 6 9 9 9 18a9.5 9.5 0 0 1-19 0c0-5 3-8 5-10 0 4 2 6 4 6-1-5-1.5-9 1-14z' fill='%23ff5a1f'/%3E%3Cpath d='M33 38c.8 3 5 4.5 5 8.5a5 5 0 0 1-10 0c0-2.4 1.5-4 2.5-5 .2 2 1.3 3 2.5 3-.4-2.4-.6-4.3 0-6.5z' fill='%23ffc23d'/%3E%3C/svg%3E" alt="" width="28" height="28">NoteForge</div>
   <nav class="tabs scroll" aria-label="Views">
@@ -211,6 +213,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:10px 0 28px}
   <label class="grow" title="Text placed before “is a … year old”. Leave blank if Cerner adds the name.">Opener <input id="open" placeholder="blank → “is a …”" autocomplete="off"></label>
   <button type="button" class="btn sm" id="copyall">Copy note</button>
   <button type="button" class="btn sm quiet" id="newpt">New patient</button>
+</div>
 </div>
 <main>
   <div class="view" id="v-note"></div>
