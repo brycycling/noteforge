@@ -83,7 +83,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .chev{width:20px;height:20px;color:var(--mut);transition:transform .15s}
 .card.collapsed .chev{transform:rotate(-90deg)}
 .card.collapsed>.body{display:none}.card.collapsed>header{border-bottom:0;border-radius:12px}
-.colall{padding:12px 12px 0;display:flex;gap:14px}.colall .link{text-decoration:none;color:var(--mut)}.colall .link:hover{color:var(--acc)}
+.colall{padding:12px 12px 0;display:flex;flex-wrap:wrap;gap:4px 12px;white-space:nowrap}.colall .link{text-decoration:none;color:var(--mut)}.colall .link:hover{color:var(--acc)}
 @media(prefers-reduced-motion:reduce){.chev{transition:none}}
 .card .body{padding:12px 16px 16px}
 .cerner{font-size:13px;color:var(--mut);border:1px dashed var(--line);border-radius:10px;padding:8px 14px;margin:0 0 14px}
@@ -174,7 +174,8 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:10px 0 28px}
  .side a:hover{background:var(--zone)}
  .side a.on{background:var(--zone);border-left-color:var(--acc);font-weight:600}
  .notecol>.jump{display:none}
- .notewrap{grid-template-columns:var(--sidew,160px) 22px minmax(320px,1fr) 22px var(--notew,minmax(320px,1fr))}
+ .notewrap{grid-template-columns:var(--sidew,160px) 22px var(--midw,460px) 22px minmax(400px,1fr)}
+ main.full{max-width:none;padding-left:16px;padding-right:20px}
  .rsz{display:block;align-self:stretch;cursor:col-resize;position:relative;touch-action:none}
  .rsz::after{content:'';position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;border-radius:2px;background:transparent;transition:background .15s}
  .rsz:hover::after,.rsz.drag::after,.rsz:focus-visible::after{background:var(--acc)}
@@ -634,17 +635,17 @@ function OutBox(host,st,gen,label='Section',auto=false){label=curHeading||label;
   const inNoteNow=()=>{const ed=NOTE[viewOf(host)];return !!(st.ins&&ed&&ed.get().includes(st.ins))};
   const label2=()=>{const t=gen();prev.textContent=t||'Choose options above. A preview appears here.';prev.classList.toggle('empty',!t);
     const here=inNoteNow(),lost=!!st.ins&&!here;
-    btn.textContent=here?'Update in note':lost?'Add again':'Add to note';btn.hidden=auto&&!lost;
-    if(an)an.textContent=lost?'You edited this in the note, so it no longer updates by itself.':'Updates the note as you choose.';saveDraft()};
+    btn.textContent=lost?'Put back in note':'Add to note';btn.hidden=auto&&!lost;
+    if(an)an.textContent=lost?'Edited by hand in the note, so it no longer updates by itself.':'Goes into the note automatically.';saveDraft()};
   let syncT;
-  const sync=()=>{const ed=NOTE[viewOf(host)];if(!ed)return;const t=block(),here=inNoteNow();
-    if(st.ins&&!here)return label2();
+  const sync=(refresh)=>{const ed=NOTE[viewOf(host)];if(!ed)return;const t=block(),here=inNoteNow();
+    if(st.ins&&!here)return label2();if(refresh&&!here)return label2();
     if(!t){if(here){const v=ed.get(),i=v.indexOf(st.ins);let a=i,b=i+st.ins.length;if(v[b]==='\n')b++;insertAt(ed,a,b,'',true)}st.ins='';return label2()}
     if(t===st.ins)return label2();
     sectionInsert(ed,secN,t,here?st.ins:null,true);st.ins=t;label2()};
-  btn.onclick=()=>{const t=block();if(!t)return toast('Nothing to add yet');const view=viewOf(host);addToNote(view,t,inNoteNow()?st.ins:null,secN);st.ins=t;label2();toast(label+' added to the note')};
+  btn.onclick=()=>{const t=block();if(!t)return toast('Nothing to add yet');const view=viewOf(host);addToNote(view,t,inNoteNow()?st.ins:null,secN);st.ins=t;label2();toast(label+' put back in the note')};
   label2();outBoxes.push({host,regen:label2});
-  return{regen:()=>{label2();if(auto){clearTimeout(syncT);syncT=setTimeout(sync,200)}},get:()=>gen(),rst:$('.rst',acts)}}
+  return{regen:(m)=>{label2();if(auto){clearTimeout(syncT);syncT=setTimeout(()=>sync(m==='refresh'),200)}},get:()=>gen(),rst:$('.rst',acts)}}
 const SECTION_H={};
 
 /* ---------- MSE builder ---------- */
@@ -712,7 +713,7 @@ function MseBuilder(host,id,outHost){
   presel.onchange=()=>{const p=db.msePresets[presel.value];if(p)apply(p)};
   armed($('.delp',host),()=>{if(!presel.value)return toast('Choose a preset first');delete db.msePresets[presel.value];persist();builders.forEach(b=>b.drawPresets&&b.drawPresets());toast('Preset deleted')});
   $('.savep',host).onclick=()=>{const n=$('.pname',host).value.trim();if(!n)return toast('Name the preset first');db.msePresets[n]={sel:JSON.parse(JSON.stringify(st.sel)),custom:{...st.custom}};persist();$('.pname',host).value='';builders.forEach(b=>b.drawPresets&&b.drawPresets());toast('Saved preset “'+n+'”')};
-  const b={rst:out.rst,id,st,drawPresets,refresh:()=>{drawLines();out.regen()},get:out.get,clear:()=>{st.sel={};st.custom={};drawLines();out.regen(true)}};
+  const b={rst:out.rst,id,st,drawPresets,refresh:()=>{drawLines();out.regen('refresh')},get:out.get,clear:()=>{st.sel={};st.custom={};drawLines();out.regen(true)}};
   builders.push(b);return b}
 
 /* ---------- diagnosis builder ---------- */
@@ -732,7 +733,7 @@ function DxBuilder(host,id,o={},outHost){
   const drawQuick=()=>{quick.innerHTML=topDx().map(d=>`<button type="button" class="chip" data-d="${esc(d)}">${esc(d)}</button>`).join('')};
   const drawRows=()=>{rowsEl.innerHTML=st.rows.map((r,i)=>`<div class="dxrow" data-i="${i}"><select data-f="q" aria-label="Qualifier">${Object.keys(QUAL).map(k=>`<option value="${esc(k)}"${r.q===k?' selected':''}>${k?esc(k):'None'}</option>`).join('')}</select><input data-f="dx" list="dxlist" value="${esc(r.dx)}" placeholder="Diagnosis" aria-label="Diagnosis"><input data-f="spec" list="speclist" value="${esc(r.spec)}" placeholder="Specifier" aria-label="Specifier"><input data-f="st" list="stlist" value="${esc(r.st)}" placeholder="e.g. improving" aria-label="Status"><span class="rb"><button type="button" data-a="up" aria-label="Move up">↑</button><button type="button" data-a="dn" aria-label="Move down">↓</button><button type="button" data-a="rm" aria-label="Remove">✕</button></span></div>`).join('')};
   drawQuick();drawRows();
-  const out=OutBox(outHost||$('.outw',host),st,()=>gen(),o.summary?'Impression':'Diagnosis');
+  const out=OutBox(outHost||$('.outw',host),st,()=>gen(),o.summary?'Impression':'Diagnosis',true);
   rowsEl.addEventListener('input',e=>{const f=e.target.dataset.f;if(!f)return;st.rows[+e.target.closest('.dxrow').dataset.i][f]=e.target.value;out.regen()});
   rowsEl.addEventListener('change',e=>{if(e.target.dataset.f!=='dx')return;const v=e.target.value.trim();if(v){db.dxUsed[v]=(db.dxUsed[v]||0)+1;persist();makeLists();builders.forEach(b=>b.drawQuick&&b.drawQuick())}});
   rowsEl.addEventListener('click',e=>{const a=e.target.dataset.a;if(!a)return;const i=+e.target.closest('.dxrow').dataset.i,R=st.rows;
@@ -742,7 +743,7 @@ function DxBuilder(host,id,o={},outHost){
     if(last&&!last.dx.trim())last.dx=b.dataset.d;else st.rows.push({q:'',dx:b.dataset.d,spec:'',st:''});drawRows();out.regen();
     const inp=$$('[data-f=st]',rowsEl).pop();if(inp&&o.summary)inp.focus()});
   $('.add',host).onclick=()=>{st.rows.push({q:'',dx:'',spec:'',st:''});drawRows();$$('[data-f=dx]',rowsEl).pop().focus()};
-  const b={rst:out.rst,id,drawQuick,refresh:()=>out.regen(),get:out.get,clear:()=>{st.rows=[{q:'',dx:'',spec:'',st:''}];st.summary='';if(o.summary)$('.sumw textarea',host).value='';drawRows();out.regen(true)}};
+  const b={rst:out.rst,id,drawQuick,refresh:()=>out.regen('refresh'),get:out.get,clear:()=>{st.rows=[{q:'',dx:'',spec:'',st:''}];st.summary='';if(o.summary)$('.sumw textarea',host).value='';drawRows();out.regen(true)}};
   builders.push(b);return b}
 
 /* ---------- consult: identifying information ---------- */
@@ -751,9 +752,9 @@ const IDF=[['living','Living situation','livlist','living at home alone'],['mari
 function IdBuilder(host,id,outHost){const st=draft.id;
   host.innerHTML=`<p class="muted small" style="margin:0 0 10px">Age, sex and opener come from the bar at the top.</p><div class="fgrid">${IDF.map(([k,l,list,ph])=>`<label class="${k==='other'?'full':''}"><span class="fl">${esc(l)}</span><input data-k="${k}" ${list?`list="${list}"`:''} value="${esc(st[k]||'')}" placeholder="${esc(ph)}"></label>`).join('')}</div><div class="outw"></div>`;
   const gen=()=>{let s=opener()+((st.living||'').trim()?' '+fill(st.living.trim()):'')+'.';const rest=IDF.slice(1).map(f=>sent(fill(st[f[0]]||''))).filter(Boolean);return[s,...rest].join(' ')};
-  st.ui=st.ui||{};const out=OutBox(outHost||$('.outw',host),st.ui,gen,'Identifying Information');
+  st.ui=st.ui||{};const out=OutBox(outHost||$('.outw',host),st.ui,gen,'Identifying Information',true);
   host.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;st[k]=e.target.value;out.regen()});
-  const b={rst:out.rst,id,refresh:()=>out.regen(),get:out.get,clear:()=>{IDF.forEach(f=>st[f[0]]='');$$('[data-k]',host).forEach(i=>i.value='');out.regen(true)}};builders.push(b);return b}
+  const b={rst:out.rst,id,refresh:()=>out.regen('refresh'),get:out.get,clear:()=>{IDF.forEach(f=>st[f[0]]='');$$('[data-k]',host).forEach(i=>i.value='');out.regen(true)}};builders.push(b);return b}
 
 /* ---------- consult: impression paragraph ---------- */
 function ImpBuilder(host,id,mseId,outHost){const st=draft.imp;
@@ -782,10 +783,10 @@ function ImpBuilder(host,id,mseId,outHost){const st=draft.imp;
   mk('.w-pres','pres','e.g. She is presenting to hospital with an exacerbation of her CHF.');
   mk('.w-conc','conc','e.g. There has been new onset of confusion with hospitalization.');
   mk('.w-coll','coll','e.g. Collateral from her nephew indicates new onset of cognitive changes within the past 3 weeks.');
-  labels();out=OutBox(outHost||$('.outw',host),st.ui,gen,'Impression');
+  labels();out=OutBox(outHost||$('.outw',host),st.ui,gen,'Impression',true);
   host.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;st[k]=e.target.value;out.regen()});
   $('.frommse',host).onclick=()=>{const m=draft.mse[mseId];const s=m?mseSummary(m):'';if(!s)return toast('Make MSE selections first');st.assess=s;$('[data-k=assess]',host).value=s;out.regen()};
-  const b={rst:out.rst,id,refresh:()=>{labels();out.regen()},get:out.get,clear:()=>{for(const k of['hx','living','pres','conc','assess','coll','pic','diff'])st[k]='';renderNotes()}};builders.push(b);return b}
+  const b={rst:out.rst,id,refresh:()=>{labels();out.regen('refresh')},get:out.get,clear:()=>{for(const k of['hx','living','pres','conc','assess','coll','pic','diff'])st[k]='';renderNotes()}};builders.push(b);return b}
 
 /* ---------- datalists ---------- */
 function makeLists(){const L={sexlist:['female','male'],dxlist:[...new Set([...Object.keys(db.dxUsed),...DX])],speclist:SPEC,stlist:STAT,
@@ -816,20 +817,20 @@ function renderNote(){const view='note',root=$('#v-note'),T=curT(),cfg=T.section
   const links=cfg.filter(x=>x.type!=='cerner'&&x.type!=='text').map(s=>`<a href="#note" data-to="${s.k}">${esc(s.h)}</a>`).join('');
   root.innerHTML=`<div class="notewrap"><nav class="side" aria-label="Sections"><div class="tsel"><span class="sidecap" style="padding:0">Template</span><select class="tpick" aria-label="Template">${opts}</select><a href="#templates">Edit templates</a></div>${links}<div class="colall"><button type="button" class="link small" data-c="1">Collapse all</button><button type="button" class="link small" data-c="0">Expand all</button></div></nav><div class="rsz" data-r="side" role="separator" aria-orientation="vertical" aria-label="Resize section list" tabindex="0" title="Drag to resize · double-click to reset"></div><div class="notecol"><div class="tmpl-top"><span class="muted small">Template</span><select class="tpick" aria-label="Template">${opts}</select><a class="small" href="#templates">Edit</a></div><nav class="jump scroll" aria-label="Sections">${links}</nav>`+
    cfg.map(s=>s.type==='text'?'':s.type==='cerner'?`<div class="cerner">${esc(s.h)}</div>`:`<section class="card${colSet().has(s.h)?' collapsed':''}" data-k="${s.k}" data-h="${esc(s.h)}"><header class="tog" role="button" tabindex="0" aria-expanded="${!colSet().has(s.h)}"><h3>${esc(s.h)}</h3><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></header><div class="body"></div></section>`).join('')+
-   `</div><div class="rsz" data-r="note" role="separator" aria-orientation="vertical" aria-label="Resize note column" tabindex="0" title="Drag to resize · double-click to reset"></div><aside class="notebox" aria-label="Note"><div class="nbhead"><h3>Note</h3><span class="muted small">Each section goes in its place in the template</span></div><div class="nbed"></div><div class="acts"><button type="button" class="btn quiet nclr">Clear</button><button type="button" class="btn pri ncp">Copy</button></div></aside></div>`;
+   `</div><div class="rsz" data-r="mid" role="separator" aria-orientation="vertical" aria-label="Resize quick select column" tabindex="0" title="Drag to resize · double-click to reset"></div><aside class="notebox" aria-label="Note"><div class="nbhead"><h3>Note</h3><span class="muted small">Each section goes in its place in the template</span></div><div class="nbed"></div><div class="acts"><button type="button" class="btn quiet nclr">Clear</button><button type="button" class="btn pri ncp">Copy</button></div></aside></div>`;
   const wrap=$('.notewrap',root);const cols=db.settings.cols||(db.settings.cols={});
-  const applyCols=()=>{cols.side?wrap.style.setProperty('--sidew',cols.side+'px'):wrap.style.removeProperty('--sidew');cols.note?wrap.style.setProperty('--notew',cols.note+'px'):wrap.style.removeProperty('--notew');editors.forEach(e=>e.ta.isConnected&&e.autosize())};
-  const clampCols=()=>{const W=wrap.clientWidth;if(cols.side)cols.side=Math.max(120,Math.min(360,cols.side));if(cols.note)cols.note=Math.max(320,Math.min(W-(cols.side||160)-44-320,cols.note))};
+  const applyCols=()=>{cols.side?wrap.style.setProperty('--sidew',cols.side+'px'):wrap.style.removeProperty('--sidew');cols.mid?wrap.style.setProperty('--midw',cols.mid+'px'):wrap.style.removeProperty('--midw');editors.forEach(e=>e.ta.isConnected&&e.autosize())};
+  const clampCols=()=>{const W=wrap.clientWidth;if(cols.side)cols.side=Math.max(120,Math.min(360,cols.side));if(cols.mid)cols.mid=Math.max(320,Math.min(W-(cols.side||160)-44-400,cols.mid))};
   applyCols();
   $$('.rsz',root).forEach(h=>{const which=h.dataset.r;
     h.addEventListener('pointerdown',e=>{e.preventDefault();h.setPointerCapture(e.pointerId);h.classList.add('drag');document.body.classList.add('resizing');
       const r=wrap.getBoundingClientRect();
-      const mv=ev=>{if(which==='side')cols.side=Math.round(ev.clientX-r.left-11);else cols.note=Math.round(r.right-ev.clientX-11);clampCols();applyCols()};
+      const mv=ev=>{if(which==='side')cols.side=Math.round(ev.clientX-r.left-11);else cols.mid=Math.round(ev.clientX-r.left-(cols.side||160)-22-11);clampCols();applyCols()};
       const up=()=>{h.classList.remove('drag');document.body.classList.remove('resizing');h.removeEventListener('pointermove',mv);h.removeEventListener('pointerup',up);h.removeEventListener('pointercancel',up);persist()};
       h.addEventListener('pointermove',mv);h.addEventListener('pointerup',up);h.addEventListener('pointercancel',up)});
     h.addEventListener('dblclick',()=>{delete cols[which];applyCols();persist()});
     h.addEventListener('keydown',e=>{if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;e.preventDefault();const d=(e.key==='ArrowRight'?1:-1)*24;
-      if(which==='side')cols.side=(cols.side||$('.side',root).getBoundingClientRect().width)+d;else cols.note=(cols.note||$('.notebox',root).getBoundingClientRect().width)-d;clampCols();applyCols();persist()})});
+      if(which==='side')cols.side=(cols.side||$('.side',root).getBoundingClientRect().width)+d;else cols.mid=(cols.mid||$('.notecol',root).getBoundingClientRect().width)+d;clampCols();applyCols();persist()})});
   $$('.tpick',root).forEach(sel=>sel.onchange=()=>{db.settings.template=sel.value;persist();renderNotes()});
   const setCol=(card,c)=>{card.classList.toggle('collapsed',c);$('.tog',card).setAttribute('aria-expanded',!c);const S=colSet();c?S.add(card.dataset.h):S.delete(card.dataset.h);db.settings.collapsed=[...S];persist();if(!c)requestAnimationFrame(()=>editors.forEach(e=>e.ta.isConnected&&e.autosize()))};
   $$('.card .tog',root).forEach(h=>{const card=h.closest('.card');h.onclick=()=>setCol(card,!card.classList.contains('collapsed'));h.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();h.click()}}});
@@ -992,7 +993,7 @@ MQ.addEventListener?.('change',applyTheme);
 const VIEWS=['note','templates','library','prediction','options'];
 function route(){let h=location.hash.slice(1);if(h==='progress'||h==='consult')h='note';const v=VIEWS.includes(h)?h:'note';
   $$('.view').forEach(x=>x.hidden=x.id!=='v-'+v);$$('.tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v));
-  $('#ptbar').hidden=v!=='note';closePop();
+  $('#ptbar').hidden=v!=='note';$('main').classList.toggle('full',v==='note');closePop();
   if(v==='library')renderLibrary();if(v==='templates')renderTemplates();if(v==='prediction')renderPrediction();if(v==='options')renderOptions();
   requestAnimationFrame(()=>editors.forEach(e=>e.ta.isConnected&&e.autosize()))}
 addEventListener('hashchange',route);
