@@ -945,7 +945,7 @@ function renderPrediction(){const root=$('#v-prediction');const S=db.settings;
    <label><span class="fl">Longest suggestion: <b id="pp-mwv">${S.maxWords}</b> words</span><input type="range" id="pp-mw" min="1" max="12" value="${S.maxWords}" style="padding:0"></label>
    <div style="display:flex;gap:24px;flex-wrap:wrap"><div><div class="stat" id="pp-tok">0</div><div class="muted small">words learned</div></div><div><div class="stat" id="pp-ctx">0</div><div class="muted small">word patterns</div></div></div></div></section>
    <section class="card"><header><h3>Try it</h3></header><div class="body"><div id="pp-try"></div><p class="muted small">Try typing “Denies”, “Reports that”, “Goal-directed” or “Continue”.</p></div></section></div>
-   <section class="card"><header><h3>Training text</h3><div class="sp"></div><button type="button" class="btn pri" id="pp-save">Save and retrain</button></header><div class="body"><p class="muted small" style="margin:0 0 8px">Paste more of your own notes here to make suggestions sound more like you. Remove names, MRNs, PHNs, dates of birth, places and exact dates first: this text is kept in this browser.</p><textarea id="pp-train" style="min-height:220px" aria-label="Training text"></textarea></div></section>
+   <section class="card"><header><h3>Training text</h3><div class="sp"></div><button type="button" class="btn" id="pp-exp">Export</button><label class="btn">Import<input type="file" id="pp-imp" accept=".txt,.text,.md,.csv" hidden></label><button type="button" class="btn pri" id="pp-save">Save and retrain</button></header><div class="body"><p class="muted small" style="margin:0 0 8px">Paste more of your own notes here to make suggestions sound more like you. Remove names, MRNs, PHNs, dates of birth, places and exact dates first: this text is kept in this browser.</p><textarea id="pp-train" style="min-height:220px" aria-label="Training text"></textarea></div></section>
    <section class="card"><header><h3>Learn from what I write</h3></header><div class="body" style="display:grid;gap:10px"><label class="check"><input type="checkbox" id="pp-learn"${S.learn?' checked':''}> Learn from what I type in the progress and consult note sections</label><p class="muted small" style="margin:0">Each finished line (when you press Enter or leave a box) and each copied section is added once. Lines you type can contain patient details, and they stay saved in this browser until you clear them. Turn this off on a shared computer.</p><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span id="pp-lsz" class="muted small"></span><button type="button" class="btn quiet" id="pp-clr">Clear learned text</button></div></div></section>`;
   $('#pp-train').value=db.training;
   Editor($('#pp-try'),{label:'Try prediction',placeholder:'Start typing…'});
@@ -954,6 +954,12 @@ function renderPrediction(){const root=$('#v-prediction');const S=db.settings;
   $('#pp-save').onclick=()=>{db.training=$('#pp-train').value;persist();buildModel();toast('Retrained')};
   $('#pp-learn').onchange=e=>{S.learn=e.target.checked;persist()};
   armed($('#pp-clr'),()=>{db.learned='';persist();buildModel();toast('Learned text cleared')});
+  $('#pp-exp').onclick=()=>{db.training=$('#pp-train').value;persist();
+    const parts=[db.training.trim(),db.learned.trim()].filter(Boolean);
+    if(!parts.length)return toast('No training or learned text yet');
+    showExport('noteforge-training.txt',parts.join('\n'),'text/plain')};
+  $('#pp-imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;const t=(await f.text()).trim();e.target.value='';if(!t)return toast('That file is empty');
+    const ta=$('#pp-train');ta.value=(ta.value.trim()?ta.value.trim()+'\n':'')+t;db.training=ta.value;persist();buildModel();toast(`Imported ${t.split(/\s+/).length.toLocaleString()} words and retrained`)};
   drawStats()}
 function drawStats(){const t=$('#pp-tok');if(!t)return;t.textContent=Model.size.toLocaleString();$('#pp-ctx').textContent=Object.keys(Model.c[2]).length.toLocaleString();$('#pp-lsz').textContent=db.learned.trim()?`${db.learned.trim().split(/\s+/).length.toLocaleString()} words learned from your notes`:'Nothing learned from your notes yet'}
 
