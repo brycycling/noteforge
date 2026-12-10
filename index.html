@@ -99,6 +99,10 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .ed .mirror{position:absolute;inset:0;color:transparent;pointer-events:none;overflow:hidden}
 .ed.one textarea{min-height:40px}
 .mk{color:var(--ghost)}
+#stempop{position:absolute;z-index:46;width:260px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:5px;display:grid}
+#stempop[hidden]{display:none}#stempop .mi.on{background:var(--zone);font-weight:600}#stempop .rm{color:var(--warn)}
+.custrow{display:flex;gap:6px;padding:6px 4px;border-top:1px solid var(--line);margin-top:4px}.custrow input{min-height:34px;font-size:14px}
+.chip .caret{font-size:11px;margin-left:5px;opacity:.7}
 #accept{position:absolute;z-index:45;border:0;border-radius:999px;background:var(--acc);color:var(--accink);font:600 14px Inter,sans-serif;padding:0 14px;min-height:34px;box-shadow:0 4px 12px rgba(0,0,0,.2);cursor:pointer}
 #accept[hidden]{display:none}
 #pop{position:absolute;z-index:50;width:min(380px,92vw);background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:4px;max-height:320px;overflow:auto}
@@ -660,7 +664,7 @@ const SECTION_H={};
 /* ---------- MSE builder ---------- */
 const MSE=[
  {id:'app',label:'Appearance, behaviour, speech',sent:[
-  [{id:'pos',one:1,o:['sitting calmly in bed','sitting up in bed','sitting in bed','lying in bed','sitting in chair','sitting in wheelchair','sitting calmly in {her} room','sitting in common area','sitting by nursing station','standing','walking in hallway','pacing']}],
+  [{id:'pos',one:1,stems:[{label:'Sitting',opts:['sitting calmly in bed','sitting up in bed','sitting in bed','sitting in chair','sitting up in chair','sitting in wheelchair','sitting calmly in {her} room','sitting in common area','sitting by nursing station']},{label:'Lying',opts:['lying in bed','lying calmly in bed','lying on the floor']},{label:'Standing',opts:['standing','standing in hallway','standing by nursing station']},{label:'Walking',opts:['walking in hallway','walking around the unit']},{label:'Pacing',opts:['pacing','pacing in hallway']}]}],
   [{id:'groom',one:1,o:['reasonably groomed and dressed','well groomed','dishevelled','in hospital gown']}],
   [{id:'beh',sep:1,o:['soft restraints','eating independently','restless','psychomotor slowing','psychomotor agitation']}],
   [{id:'loc',one:1,o:['alert','drowsy','arousable to voice']},{id:'att',one:1,o:['attentive','fairly attentive','inattentive','distractible']}],
@@ -669,7 +673,7 @@ const MSE=[
   [{id:'clar',one:1,o:['speech clear','speech fairly clear','speech soft','speech hypophonic','speech slurred','speech dysarthric']},{id:'rate',o:['fluent','normal rate','pressured','slowed']}],
   [{id:'rel',sep:1,o:['unreliable']}]]},
  {id:'aff',label:'Mood and affect',sent:[
-  [{id:'mood',one:1,o:['euthymic','bit brighter','bit downcast','downcast','dysphoric','depressed','anxious','irritable','elevated']},{id:'affect',one:1,o:['reactive','restricted','blunted','flat','labile']},{id:'desc',o:['smiling','pleasant','polite','humourous','appropriate','tearful at times','bit perplexed','perplexed','indifferent','hostile at times']}],
+  [{id:'mood',one:1,stems:[{label:'Euthymic',opts:['euthymic']},{label:'Brighter',opts:['bit brighter','brighter','much brighter']},{label:'Downcast',opts:['bit downcast','downcast','very downcast']},{label:'Depressed',opts:['mildly depressed','depressed','severely depressed']},{label:'Dysphoric',opts:['bit dysphoric','dysphoric']},{label:'Anxious',opts:['bit anxious','anxious','very anxious']},{label:'Irritable',opts:['bit irritable','irritable','very irritable']},{label:'Elevated',opts:['mildly elevated','elevated','euphoric']}]},{id:'affect',one:1,o:['reactive','restricted','blunted','flat','labile']},{id:'desc',o:['smiling','pleasant','polite','humourous','appropriate','tearful at times','bit perplexed','perplexed','indifferent','hostile at times']}],
   [{id:'neg',one:1,o:['not irritable or anxious','not anxious or irritable','not irritable','not anxious']}],
   [{id:'sus',one:1,o:['not suspicious or guarded','guarded','suspicious','suspicious and guarded']}]]},
  {id:'tho',label:'Thought form and content',sent:[
@@ -686,12 +690,13 @@ const MSE=[
   [{id:'ij',one:1,o:['I/J intact','I/J fair','I/J partial','I/J impaired','I/J poor']}]]},
  {id:'mot',label:'Motor (optional)',sent:[
   [{id:'eps',one:1,o:['no tremor, no rigidity, no cogwheeling','resting tremor','rigidity','cogwheeling']}]]}];
-const GROUPS={};MSE.forEach(l=>l.sent.forEach(s=>s.forEach(g=>GROUPS[g.id]=g)));
+const GROUPS={};MSE.forEach(l=>l.sent.forEach(s=>s.forEach(g=>{if(g.stems)g.o=g.stems.flatMap(x=>x.opts);GROUPS[g.id]=g})));
+const stemOf=(g,v)=>v&&g.stems.find(x=>x.opts.includes(v)||v.startsWith(x.label.toLowerCase()));
 const BASE={pos:'sitting calmly in bed',loc:'alert',att:'attentive',calm:'calm',coop:'cooperative',eye:'good eye contact',clar:'speech clear',mood:'euthymic',affect:'reactive',neg:'not anxious or irritable',sus:'not suspicious or guarded',gd:'goal-directed',fs:'full sentences',form:['coherent'],del:'no overt delusions',pre:'no preoccupations',risk:'no SI/HI',ris:'not responding to internal stimuli',hall:'denies AH/VH',ori:'oriented x3',rec:'recall intact',ij:'I/J intact'};
 const MSE_PRESETS={'Normal':{sel:BASE},'Settled, cognitively impaired':{sel:{...BASE,desc:['pleasant','bit perplexed'],neg:'not irritable or anxious',form:['bit vague at times'],ori:'partially oriented',rec:'impaired recall',ij:'I/J impaired',eps:'no tremor, no rigidity, no cogwheeling'}}};
 function mseText(st){return MSE.map(l=>{const parts=[];
   for(const s of l.sent){if(s[0].sep){s[0].o.filter(o=>arr(st.sel[s[0].id]).includes(o)).forEach(o=>parts.push(sent(fill(o))));continue}
-    const w=s.flatMap(g=>g.o.filter(o=>arr(st.sel[g.id]).includes(o))).map(fill);if(w.length)parts.push(sent(w.join(', ')))}
+    const w=s.flatMap(g=>g.one?arr(st.sel[g.id]):g.o.filter(o=>arr(st.sel[g.id]).includes(o))).map(fill);if(w.length)parts.push(sent(w.join(', ')))}
   const c=(st.custom[l.id]||'').trim();if(c)parts.push(sent(c));return parts.join(' ')}).filter(Boolean).join('\n')}
 const ABN_FORM=['bit vague at times','vague','overinclusive','repetitive at times','needing frequent redirection','bit disorganized','perseverative'];
 function mseSummary(st){const s=st.sel,out=[];const one=k=>arr(s[k])[0];
@@ -704,17 +709,36 @@ function mseSummary(st){const s=st.sel,out=[];const one=k=>arr(s[k])[0];
   if(one('ori')==='not oriented')out.push('disoriented');else if(one('ori')==='partially oriented')out.push('partially oriented');
   if(one('rec')==='impaired recall')out.push('with impaired recall');
   return listJoin(out)}
+const stemPop=document.createElement('div');stemPop.id='stempop';stemPop.hidden=true;stemPop.setAttribute('role','menu');document.body.appendChild(stemPop);
+let stemAnchor=null;
+function closeStem(){stemPop.hidden=true;if(stemAnchor){stemAnchor.setAttribute('aria-expanded','false');stemAnchor=null}}
+function openStem(btn,x,cur,done){if(stemAnchor===btn&&!stemPop.hidden)return closeStem();closeStem();stemAnchor=btn;btn.setAttribute('aria-expanded','true');
+  stemPop.innerHTML=x.opts.map(o=>`<button type="button" class="mi${o===cur?' on':''}" data-v="${esc(o)}" role="menuitem">${esc(cap(fill(o)))}</button>`).join('')+
+    `<div class="custrow"><input placeholder="${esc(x.label)} …" aria-label="Type your own" value="${cur&&!x.opts.includes(cur)?esc(cap(cur)):''}"><button type="button" class="btn sm pri">Use</button></div>`+(cur?'<button type="button" class="mi rm" data-rm="1">Remove</button>':'');
+  stemPop.hidden=false;const r=btn.getBoundingClientRect();stemPop.style.left=Math.max(8,Math.min(r.left,innerWidth-268))+scrollX+'px';stemPop.style.top=r.bottom+scrollY+6+'px';
+  const inp=$('input',stemPop);const useTyped=()=>{let t=inp.value.trim();if(!t)return;const st0=x.label.toLowerCase();if(!t.toLowerCase().startsWith(st0))t=st0+' '+t;done(t.charAt(0).toLowerCase()+t.slice(1))};
+  stemPop.onclick=e=>{const m=e.target.closest('[data-v]');if(m)return done(m.dataset.v);if(e.target.closest('[data-rm]'))return done(null);if(e.target.closest('.btn'))useTyped()};
+  inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();useTyped()}};
+  const f=$('.mi.on',stemPop)||$('.mi',stemPop);if(f)f.focus()}
+document.addEventListener('click',e=>{if(!stemPop.hidden&&!e.target.closest('#stempop')&&!e.target.closest('.chip.stem'))closeStem()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!stemPop.hidden){const a=stemAnchor;closeStem();if(a)a.focus()}});
+addEventListener('resize',closeStem);
 function MseBuilder(host,id,outHost){
   const st=draft.mse[id]||(draft.mse[id]={sel:{},custom:{},edited:false,out:null});
   host.innerHTML=`<div class="toolbar">${Object.keys(MSE_PRESETS).map(n=>`<button type="button" class="btn" data-p="${esc(n)}">${esc(n)}</button>`).join('')}<select class="presel" aria-label="My presets"></select><button type="button" class="btn quiet delp" title="Delete selected preset">Delete preset</button><input class="pname" placeholder="Preset name" aria-label="Preset name"><button type="button" class="btn savep">Save as preset</button></div><div class="mlines"></div><div class="outw"></div>`;
   const lines=$('.mlines',host),presel=$('.presel',host);
   const drawPresets=()=>{presel.innerHTML='<option value="">My presets…</option>'+Object.keys(db.msePresets).sort().map(n=>`<option>${esc(n)}</option>`).join('')};
-  const drawLines=()=>{lines.innerHTML=MSE.map(l=>`<div class="mline"><div class="mlab">${esc(l.label)}</div><div>${l.sent.flat().map(g=>`<div class="grp">${g.o.map(o=>`<button type="button" class="chip${arr(st.sel[g.id]).includes(o)?' on':''}" data-g="${g.id}" data-v="${esc(o)}">${esc(fill(o))}</button>`).join('')}</div>`).join('')}<input class="cust" data-l="${l.id}" value="${esc(st.custom[l.id]||'')}" placeholder="Add your own wording to this line" aria-label="Extra wording for ${esc(l.label)}"></div></div>`).join('')};
+  const drawLines=()=>{lines.innerHTML=MSE.map(l=>`<div class="mline"><div class="mlab">${esc(l.label)}</div><div>${l.sent.flat().map(g=>`<div class="grp">${g.stems?g.stems.map((x,i)=>{const v=arr(st.sel[g.id])[0],on=stemOf(g,v)===x;return`<button type="button" class="chip stem${on?' on':''}" data-g="${g.id}" data-stem="${i}" aria-haspopup="${x.opts.length>1}">${esc(on?cap(fill(v)):x.label)}${x.opts.length>1?'<span class="caret">▾</span>':''}</button>`}).join(''):g.o.map(o=>`<button type="button" class="chip${arr(st.sel[g.id]).includes(o)?' on':''}" data-g="${g.id}" data-v="${esc(o)}">${esc(fill(o))}</button>`).join('')}</div>`).join('')}<input class="cust" data-l="${l.id}" value="${esc(st.custom[l.id]||'')}" placeholder="Add your own wording to this line" aria-label="Extra wording for ${esc(l.label)}"></div></div>`).join('')};
   drawPresets();drawLines();
   const out=OutBox(outHost||$('.outw',host),st,()=>mseText(st),'MSE',true);
   const apply=p=>{st.sel=JSON.parse(JSON.stringify(p.sel||{}));st.custom={...(p.custom||{})};drawLines();out.regen(true);dirty()};
   const dirty=()=>builders.forEach(b=>b.onMse&&b.onMse(id));
-  lines.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const g=GROUPS[b.dataset.g],v=b.dataset.v;
+  const pick=(g,v)=>{st.sel[g.id]=v||undefined;closeStem();drawLines();out.regen();dirty()};
+  lines.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const g=GROUPS[b.dataset.g];
+    if(b.dataset.stem!=null){const x=g.stems[+b.dataset.stem],cur=arr(st.sel[g.id])[0],mine=stemOf(g,cur)===x;
+      if(x.opts.length===1)return pick(g,mine?null:x.opts[0]);
+      openStem(b,x,mine?cur:null,v=>pick(g,v));return}
+    const v=b.dataset.v;
     if(g.one)st.sel[g.id]=st.sel[g.id]===v?undefined:v;else{const a=arr(st.sel[g.id]);st.sel[g.id]=a.includes(v)?a.filter(x=>x!==v):[...a,v]}
     $$(`.chip[data-g="${g.id}"]`,lines).forEach(c=>c.classList.toggle('on',arr(st.sel[g.id]).includes(c.dataset.v)));out.regen();dirty()});
   lines.addEventListener('input',e=>{if(!e.target.classList.contains('cust'))return;st.custom[e.target.dataset.l]=e.target.value;out.regen()});
