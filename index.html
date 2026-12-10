@@ -100,7 +100,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .ed.one textarea{min-height:40px}
 .mk{color:var(--ghost)}
 #stempop{position:absolute;z-index:46;width:260px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:5px;display:grid}
-#stempop[hidden]{display:none}#stempop .mi.on{background:var(--zone);font-weight:600}#stempop .rm{color:var(--warn)}
+#stempop[hidden]{display:none}#stempop .mi.on{background:var(--zone);font-weight:600}#stempop .mi.on::after{content:'✓';margin-left:auto;color:var(--acc)}#stempop .rm{color:var(--warn)}
 .custrow{display:flex;gap:6px;padding:6px 4px;border-top:1px solid var(--line);margin-top:4px}.custrow input{min-height:34px;font-size:14px}
 .chip .caret{font-size:11px;margin-left:5px;opacity:.7}
 #accept{position:absolute;z-index:45;border:0;border-radius:999px;background:var(--acc);color:var(--accink);font:600 14px Inter,sans-serif;padding:0 14px;min-height:34px;box-shadow:0 4px 12px rgba(0,0,0,.2);cursor:pointer}
@@ -320,7 +320,8 @@ const SEED=[
 ['wf','Will follow','Plan',1,'Will follow.'],
 ['wcf','Will continue to follow','Plan',0,'Will continue to follow.']
 ];
-const seedLib=()=>SEED.map(([t,ti,s,p,b])=>({id:uid(),trigger:t,title:ti,section:s,pinned:!!p,body:b}));
+const SEED_GROUPS={"ok": "Doing…", "okay": "Doing…", "mood": "Doing…", "dconc": "Denies…", "dsafe": "Denies…", "dstaff": "Denies…", "dperc": "Denies…", "dsi": "Denies…", "dnv": "Denies…", "dpain": "Denies…", "sleep": "Sleep & appetite", "app": "Sleep & appetite", "nurs": "Sleep & appetite", "dmood": "Screens", "dpsy": "Screens", "mem": "Screens", "dlost": "Screens", "psi": "Screens", "pres": "Interview", "indiv": "Interview", "revnotes": "Interview", "baseline": "Course", "fluct": "Course", "sundown": "Course", "nodel": "Course", "inv": "MHA & capacity", "vol": "MHA & capacity", "volm": "MHA & capacity", "cap": "MHA & capacity", "cpm": "Medications", "depot": "Medications", "mon": "Medications", "consider": "Medications", "prn": "Medications", "sleeplog": "Delirium & dementia", "agit": "Delirium & dementia", "apdem": "Delirium & dementia", "delcog": "Delirium & dementia", "delnp": "Delirium & dementia", "nonpharm": "Delirium & dementia", "cogtest": "Follow-up", "stat": "Follow-up", "nostat": "Follow-up", "dispo": "Follow-up", "wf": "Follow-up", "wcf": "Follow-up"};
+const seedLib=()=>SEED.map(([t,ti,s,p,b])=>({id:uid(),trigger:t,title:ti,section:s,pinned:!!p||!!SEED_GROUPS[t],body:b,group:SEED_GROUPS[t]||''}));
 
 /* ---------- writing-style corpus for prediction (no identifiers) ---------- */
 const SEED_CORPUS=`Reports that she is doing quite well.
@@ -440,6 +441,7 @@ Family interested in potential trial of donepezil. Could also consider SSRI if o
 /* ---------- state ---------- */
 const db=store.get(LS,localStorage)||store.get('notedesk.v1',localStorage)||{};
 if(!Array.isArray(db.library))db.library=seedLib();
+if(!db.groupsAdded){db.library.forEach(e=>{if(e.group==null&&SEED_GROUPS[e.trigger]){e.group=SEED_GROUPS[e.trigger];e.pinned=true}});db.groupsAdded=1}
 db.settings=Object.assign({predict:true,maxWords:6,learn:true,headings:true,addHeadings:false,pron:'she',theme:'system',template:'progress'},db.settings||{});
 if(!db.settings.learnTyped){db.settings.learn=true;db.settings.learnTyped=true}
 db.training=db.training||'';db.myWords=db.myWords||'';db.learned=db.learned||'';db.msePresets=db.msePresets||{};db.dxUsed=db.dxUsed||{};
@@ -635,9 +637,16 @@ function sectionInsert(ed,n,text,old,silent){const v=ed.get();
   const at=v.length,pre=v&&!v.endsWith('\n')?'\n':'';insertAt(ed,at,at,pre+text,silent);return at+pre.length}
 function addToNote(view,text,old,n){const ed=NOTE[view];if(!ed)return;sectionInsert(ed,n,text,old)}
 function ChipBar(host,sections,n){const el=document.createElement('div');el.className='chips';host.appendChild(el);
-  const c={render:()=>{if(!el.isConnected)return;const items=db.library.filter(e=>e.pinned&&sections.includes(e.section));
-    el.innerHTML=items.map(e=>`<button type="button" class="chip" data-id="${esc(e.id)}" title="${esc((e.trigger?'.'+e.trigger+' — ':'')+fill(e.body).slice(0,200))}">${esc(e.title)}</button>`).join('')||'<span class="muted small">Pin phrases to this section in the Library to get buttons here.</span>'}};
-  el.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const ent=db.library.find(x=>x.id===b.dataset.id);const ed=NOTE[viewOf(el)];if(!ent||!ed)return;choosePicks(fill(ent.body)).then(text=>{const st=sectionInsert(ed,n,text);const ta=ed.ta,j=ta.value.indexOf('***',st);ta.focus();if(j>=0&&j<st+text.length){ta.setSelectionRange(j,j+3)}else{const e2=st+text.length;ta.setSelectionRange(e2,e2)}ed.paint()})});
+  const c={render:()=>{if(!el.isConnected)return;const items=db.library.filter(e=>e.pinned&&sections.includes(e.section));const seen=new Set();let h='';
+    for(const e of items){const g=(e.group||'').trim();
+      if(!g){h+=`<button type="button" class="chip" data-id="${esc(e.id)}" title="${esc((e.trigger?'.'+e.trigger+' — ':'')+fill(e.body).slice(0,200))}">${esc(e.title)}</button>`;continue}
+      if(seen.has(g))continue;seen.add(g);h+=`<button type="button" class="chip grpc" data-grp="${esc(g)}" aria-haspopup="true">${esc(g)}<span class="caret">▾</span></button>`}
+    el.innerHTML=h||'<span class="muted small">Pin phrases to this section in the Library to get buttons here.</span>'}};
+  const insert=ent=>{const ed=NOTE[viewOf(el)];if(!ent||!ed)return;choosePicks(fill(ent.body)).then(text=>{const st=sectionInsert(ed,n,text);const ta=ed.ta,j=ta.value.indexOf('***',st);if(j>=0&&j<st+text.length){closeStem();ta.focus();ta.setSelectionRange(j,j+3)}else if(stemPop.hidden){ta.focus();const e2=st+text.length;ta.setSelectionRange(e2,e2)}ed.paint()})};
+  el.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;
+    if(b.dataset.grp){const list=db.library.filter(x=>x.pinned&&sections.includes(x.section)&&(x.group||'').trim()===b.dataset.grp);
+      return openMenu(b,list.map(x=>({label:x.title,value:x.id,title:fill(x.body).slice(0,200)})),{keep:1},id=>insert(db.library.find(x=>x.id===id)))}
+    insert(db.library.find(x=>x.id===b.dataset.id))});
   c.render();chipBars.push(c);return c}
 const refreshChips=()=>{editors.forEach(e=>e.renderChips());chipBars.forEach(c=>c.render())};
 function OutBox(host,st,gen,label='Section',auto=false){label=curHeading||label;const secN=curIndex;
@@ -664,34 +673,36 @@ const SECTION_H={};
 /* ---------- MSE builder ---------- */
 const MSE=[
  {id:'app',label:'Appearance, behaviour, speech',sent:[
-  [{id:'pos',one:1,stems:[{label:'Sitting',opts:['sitting calmly in bed','sitting up in bed','sitting in bed','sitting in chair','sitting up in chair','sitting in wheelchair','sitting calmly in {her} room','sitting in common area','sitting by nursing station']},{label:'Lying',opts:['lying in bed','lying calmly in bed','lying on the floor']},{label:'Standing',opts:['standing','standing in hallway','standing by nursing station']},{label:'Walking',opts:['walking in hallway','walking around the unit']},{label:'Pacing',opts:['pacing','pacing in hallway']}]}],
-  [{id:'groom',one:1,o:['reasonably groomed and dressed','well groomed','dishevelled','in hospital gown']}],
-  [{id:'beh',sep:1,o:['soft restraints','eating independently','restless','psychomotor slowing','psychomotor agitation']}],
-  [{id:'loc',one:1,o:['alert','drowsy','arousable to voice']},{id:'att',one:1,o:['attentive','fairly attentive','inattentive','distractible']}],
-  [{id:'calm',one:1,o:['calm','restless','agitated']},{id:'coop',one:1,o:['cooperative','more cooperative','fairly cooperative','partially cooperative','uncooperative']}],
-  [{id:'eye',one:1,o:['good eye contact','partial eye contact','poor eye contact']}],
-  [{id:'clar',one:1,o:['speech clear','speech fairly clear','speech soft','speech hypophonic','speech slurred','speech dysarthric']},{id:'rate',o:['fluent','normal rate','pressured','slowed']}],
+  [{id:'pos',one:1,stems:[{label:'Sitting',pre:'sitting',opts:['sitting calmly in bed','sitting up in bed','sitting in bed','sitting in chair','sitting up in chair','sitting in wheelchair','sitting calmly in {her} room','sitting in common area','sitting by nursing station']},{label:'Lying',pre:'lying',opts:['lying in bed','lying calmly in bed','lying on the floor']},{label:'Standing',pre:'standing',opts:['standing','standing in hallway','standing by nursing station']},{label:'Walking',pre:'walking',opts:['walking in hallway','walking around the unit']},{label:'Pacing',pre:'pacing',opts:['pacing','pacing in hallway']}]}],
+  [{id:'groom',one:1,stems:[{label:'Groomed',opts:['reasonably groomed and dressed','well groomed']},{label:'Dishevelled',opts:['dishevelled','bit dishevelled','malodorous']},{label:'Hospital gown',opts:['in hospital gown']}]}],
+  [{id:'beh',sep:1,menu:'Behaviour',o:['soft restraints','eating independently','restless','psychomotor slowing','psychomotor agitation']}],
+  [{id:'loc',one:1,stems:[{label:'Alert',opts:['alert']},{label:'Drowsy',opts:['drowsy','arousable to voice']}]},{id:'att',one:1,stems:[{label:'Attentive',opts:['attentive','fairly attentive']},{label:'Inattentive',opts:['inattentive','distractible']}]}],
+  [{id:'calm',one:1,o:['calm','restless','agitated']},{id:'coop',one:1,stems:[{label:'Cooperative',opts:['cooperative','more cooperative','fairly cooperative','partially cooperative']},{label:'Uncooperative',opts:['uncooperative']}]}],
+  [{id:'eye',one:1,stems:[{label:'Eye contact',opts:['good eye contact','partial eye contact','poor eye contact']}]}],
+  [{id:'clar',one:1,stems:[{label:'Speech',opts:['speech clear','speech fairly clear','speech soft','speech hypophonic','speech slurred','speech dysarthric']}]},{id:'rate',menu:'Rate',o:['fluent','normal rate','pressured','slowed']}],
   [{id:'rel',sep:1,o:['unreliable']}]]},
  {id:'aff',label:'Mood and affect',sent:[
-  [{id:'mood',one:1,stems:[{label:'Euthymic',opts:['euthymic']},{label:'Brighter',opts:['bit brighter','brighter','much brighter']},{label:'Downcast',opts:['bit downcast','downcast','very downcast']},{label:'Depressed',opts:['mildly depressed','depressed','severely depressed']},{label:'Dysphoric',opts:['bit dysphoric','dysphoric']},{label:'Anxious',opts:['bit anxious','anxious','very anxious']},{label:'Irritable',opts:['bit irritable','irritable','very irritable']},{label:'Elevated',opts:['mildly elevated','elevated','euphoric']}]},{id:'affect',one:1,o:['reactive','restricted','blunted','flat','labile']},{id:'desc',o:['smiling','pleasant','polite','humourous','appropriate','tearful at times','bit perplexed','perplexed','indifferent','hostile at times']}],
-  [{id:'neg',one:1,o:['not irritable or anxious','not anxious or irritable','not irritable','not anxious']}],
-  [{id:'sus',one:1,o:['not suspicious or guarded','guarded','suspicious','suspicious and guarded']}]]},
+  [{id:'mood',one:1,stems:[{label:'Euthymic',opts:['euthymic']},{label:'Brighter',opts:['bit brighter','brighter','much brighter']},{label:'Downcast',opts:['bit downcast','downcast','very downcast']},{label:'Depressed',opts:['mildly depressed','depressed','severely depressed']},{label:'Dysphoric',opts:['bit dysphoric','dysphoric']},{label:'Anxious',opts:['bit anxious','anxious','very anxious']},{label:'Irritable',opts:['bit irritable','irritable','very irritable']},{label:'Elevated',opts:['mildly elevated','elevated','euphoric']}]},{id:'affect',one:1,stems:[{label:'Reactive',opts:['reactive']},{label:'Restricted',opts:['restricted','blunted','flat']},{label:'Labile',opts:['labile']}]},{id:'desc',menu:'Descriptors',o:['smiling','pleasant','polite','humourous','appropriate','tearful at times','bit perplexed','perplexed','indifferent','hostile at times']}],
+  [{id:'neg',one:1,stems:[{label:'Not irritable/anxious',opts:['not irritable or anxious','not anxious or irritable','not irritable','not anxious']}]}],
+  [{id:'sus',one:1,stems:[{label:'Not suspicious or guarded',opts:['not suspicious or guarded']},{label:'Guarded',opts:['guarded','suspicious','suspicious and guarded']}]}]]},
  {id:'tho',label:'Thought form and content',sent:[
-  [{id:'gd',one:1,o:['goal-directed','circumstantial','tangential','disorganized']},{id:'fs',one:1,o:['full sentences','short answers','minimal speech']},{id:'form',o:['coherent','organized','bit vague at times','vague','overinclusive','repetitive at times','needing frequent redirection','bit disorganized','perseverative']}],
-  [{id:'del',one:1,o:['no overt delusions','grandiose delusions','persecutory delusions','grandiose and persecutory themes','persecutory themes','somatic delusions','nihilistic delusions']}],
-  [{id:'pre',one:1,o:['no preoccupations','somatic preoccupations','preoccupied with discharge']}],
-  [{id:'risk',one:1,o:['no SI/HI','no SI','passive SI, no plan or intent','threats to hurt others']}]]},
+  [{id:'gd',one:1,stems:[{label:'Goal-directed',opts:['goal-directed']},{label:'Not goal-directed',opts:['circumstantial','tangential','disorganized']}]},{id:'fs',one:1,stems:[{label:'Full sentences',opts:['full sentences']},{label:'Short answers',opts:['short answers','minimal speech']}]},{id:'form',menu:'Coherence',o:['coherent','organized','bit vague at times','vague','overinclusive','repetitive at times','needing frequent redirection','bit disorganized','perseverative']}],
+  [{id:'del',one:1,stems:[{label:'No overt delusions',opts:['no overt delusions']},{label:'Delusions',opts:['grandiose delusions','persecutory delusions','grandiose and persecutory themes','persecutory themes','somatic delusions','nihilistic delusions']}]}],
+  [{id:'pre',one:1,stems:[{label:'No preoccupations',opts:['no preoccupations']},{label:'Preoccupations',opts:['somatic preoccupations','preoccupied with discharge']}]}],
+  [{id:'risk',one:1,stems:[{label:'No SI/HI',opts:['no SI/HI','no SI']},{label:'SI or HI',opts:['passive SI, no plan or intent','threats to hurt others']}]}]]},
  {id:'per',label:'Perception',sent:[
-  [{id:'ris',one:1,o:['not responding to internal stimuli','possibly responding to internal stimuli','responding to internal stimuli']}],
-  [{id:'hall',one:1,o:['denies AH/VH','endorses AH','endorses VH','endorses AH/VH']}]]},
+  [{id:'ris',one:1,stems:[{label:'Not responding to internal stimuli',opts:['not responding to internal stimuli']},{label:'Responding',opts:['possibly responding to internal stimuli','responding to internal stimuli']}]}],
+  [{id:'hall',one:1,stems:[{label:'Denies AH/VH',opts:['denies AH/VH']},{label:'Endorses',opts:['endorses AH','endorses VH','endorses AH/VH']}]}]]},
  {id:'cog',label:'Cognition, insight, judgment',sent:[
-  [{id:'ori',one:1,o:['oriented x3','oriented to place','oriented to person and place','partially oriented','not oriented']}],
+  [{id:'ori',one:1,stems:[{label:'Oriented',opts:['oriented x3','oriented to place','oriented to person and place']},{label:'Partially oriented',opts:['partially oriented']},{label:'Not oriented',opts:['not oriented']}]}],
   [{id:'rec',one:1,o:['impaired recall','recall intact']}],
-  [{id:'ij',one:1,o:['I/J intact','I/J fair','I/J partial','I/J impaired','I/J poor']}]]},
+  [{id:'ij',one:1,stems:[{label:'Insight/judgment',opts:['I/J intact','I/J fair','I/J partial','I/J impaired','I/J poor']}]}]]},
  {id:'mot',label:'Motor (optional)',sent:[
-  [{id:'eps',one:1,o:['no tremor, no rigidity, no cogwheeling','resting tremor','rigidity','cogwheeling']}]]}];
+  [{id:'eps',one:1,stems:[{label:'No EPS',opts:['no tremor, no rigidity, no cogwheeling']},{label:'EPS',opts:['resting tremor','rigidity','cogwheeling']}]}]]}];
 const GROUPS={};MSE.forEach(l=>l.sent.forEach(s=>s.forEach(g=>{if(g.stems)g.o=g.stems.flatMap(x=>x.opts);GROUPS[g.id]=g})));
-const stemOf=(g,v)=>v&&g.stems.find(x=>x.opts.includes(v)||v.startsWith(x.label.toLowerCase()));
+const menuLabel=(g,st)=>{const a=g.o.filter(o=>arr(st.sel[g.id]).includes(o));return a.length?cap(a.map(fill).join(', ')):g.menu};
+const menuChip=(g,st)=>`<button type="button" class="chip stem mchip${arr(st.sel[g.id]).length?' on':''}" data-g="${g.id}" data-menu="1" aria-haspopup="true">${esc(menuLabel(g,st))}<span class="caret">▾</span></button>`;
+const stemOf=(g,v,st)=>{if(!v)return null;const a=g.stems.find(x=>x.opts.includes(v))||g.stems.find(x=>x.pre&&v.startsWith(x.pre));if(a)return a;const k=st&&st.stemIx&&st.stemIx[g.id];return k!=null?g.stems[k]:null};
 const BASE={pos:'sitting calmly in bed',loc:'alert',att:'attentive',calm:'calm',coop:'cooperative',eye:'good eye contact',clar:'speech clear',mood:'euthymic',affect:'reactive',neg:'not anxious or irritable',sus:'not suspicious or guarded',gd:'goal-directed',fs:'full sentences',form:['coherent'],del:'no overt delusions',pre:'no preoccupations',risk:'no SI/HI',ris:'not responding to internal stimuli',hall:'denies AH/VH',ori:'oriented x3',rec:'recall intact',ij:'I/J intact'};
 const MSE_PRESETS={'Normal':{sel:BASE},'Settled, cognitively impaired':{sel:{...BASE,desc:['pleasant','bit perplexed'],neg:'not irritable or anxious',form:['bit vague at times'],ori:'partially oriented',rec:'impaired recall',ij:'I/J impaired',eps:'no tremor, no rigidity, no cogwheeling'}}};
 function mseText(st){return MSE.map(l=>{const parts=[];
@@ -712,15 +723,18 @@ function mseSummary(st){const s=st.sel,out=[];const one=k=>arr(s[k])[0];
 const stemPop=document.createElement('div');stemPop.id='stempop';stemPop.hidden=true;stemPop.setAttribute('role','menu');document.body.appendChild(stemPop);
 let stemAnchor=null;
 function closeStem(){stemPop.hidden=true;if(stemAnchor){stemAnchor.setAttribute('aria-expanded','false');stemAnchor=null}}
-function openStem(btn,x,cur,done){if(stemAnchor===btn&&!stemPop.hidden)return closeStem();closeStem();stemAnchor=btn;btn.setAttribute('aria-expanded','true');
-  stemPop.innerHTML=x.opts.map(o=>`<button type="button" class="mi${o===cur?' on':''}" data-v="${esc(o)}" role="menuitem">${esc(cap(fill(o)))}</button>`).join('')+
-    `<div class="custrow"><input placeholder="${esc(x.label)} …" aria-label="Type your own" value="${cur&&!x.opts.includes(cur)?esc(cap(cur)):''}"><button type="button" class="btn sm pri">Use</button></div>`+(cur?'<button type="button" class="mi rm" data-rm="1">Remove</button>':'');
+function openMenu(btn,items,o,done){if(stemAnchor===btn&&!stemPop.hidden)return closeStem();closeStem();stemAnchor=btn;btn.setAttribute('aria-expanded','true');
+  stemPop.innerHTML=items.map(it=>`<button type="button" class="mi${it.on?' on':''}" data-v="${esc(it.value)}" role="menuitem"${it.title?` title="${esc(it.title)}"`:''}>${esc(it.label)}</button>`).join('')+
+    (o.typed?`<div class="custrow"><input placeholder="${esc(o.typed.placeholder)}" aria-label="Type your own" value="${esc(o.typed.value||'')}"><button type="button" class="btn sm pri">Use</button></div>`:'')+(o.remove?'<button type="button" class="mi rm" data-rm="1">Remove</button>':'');
   stemPop.hidden=false;const r=btn.getBoundingClientRect();stemPop.style.left=Math.max(8,Math.min(r.left,innerWidth-268))+scrollX+'px';stemPop.style.top=r.bottom+scrollY+6+'px';
-  const inp=$('input',stemPop);const useTyped=()=>{let t=inp.value.trim();if(!t)return;const st0=x.label.toLowerCase();if(!t.toLowerCase().startsWith(st0))t=st0+' '+t;done(t.charAt(0).toLowerCase()+t.slice(1))};
-  stemPop.onclick=e=>{const m=e.target.closest('[data-v]');if(m)return done(m.dataset.v);if(e.target.closest('[data-rm]'))return done(null);if(e.target.closest('.btn'))useTyped()};
-  inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();useTyped()}};
+  const inp=$('input',stemPop);const useTyped=()=>{const t=inp.value.trim();if(t)done(t,true)};
+  stemPop.onclick=e=>{const m=e.target.closest('[data-v]');if(m){if(o.toggle){m.classList.toggle('on');done(m.dataset.v);return}if(o.keep&&!m.querySelector('.tick'))m.insertAdjacentHTML('beforeend',' <span class="muted small tick">✓</span>');done(m.dataset.v);return}if(e.target.closest('[data-rm]'))return done(null);if(e.target.closest('.btn'))useTyped()};
+  if(inp)inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();useTyped()}};
   const f=$('.mi.on',stemPop)||$('.mi',stemPop);if(f)f.focus()}
-document.addEventListener('click',e=>{if(!stemPop.hidden&&!e.target.closest('#stempop')&&!e.target.closest('.chip.stem'))closeStem()});
+function openStem(btn,x,cur,done){const typedVal=cur&&!x.opts.includes(cur)?cap(cur):'';
+  openMenu(btn,x.opts.map(o=>({label:cap(fill(o)),value:o,on:o===cur})),{typed:{placeholder:x.pre?cap(x.pre)+' …':'Type your own',value:typedVal},remove:!!cur},(v,typed)=>{
+    if(typed&&x.pre&&!v.toLowerCase().startsWith(x.pre))v=x.pre+' '+v;if(typed)v=v.charAt(0).toLowerCase()+v.slice(1);done(v,typed)})}
+document.addEventListener('click',e=>{if(!stemPop.hidden&&!e.target.closest('#stempop')&&!e.target.closest('.chip.stem,.chip.grpc'))closeStem()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!stemPop.hidden){const a=stemAnchor;closeStem();if(a)a.focus()}});
 addEventListener('resize',closeStem);
 function MseBuilder(host,id,outHost){
@@ -728,16 +742,19 @@ function MseBuilder(host,id,outHost){
   host.innerHTML=`<div class="toolbar">${Object.keys(MSE_PRESETS).map(n=>`<button type="button" class="btn" data-p="${esc(n)}">${esc(n)}</button>`).join('')}<select class="presel" aria-label="My presets"></select><button type="button" class="btn quiet delp" title="Delete selected preset">Delete preset</button><input class="pname" placeholder="Preset name" aria-label="Preset name"><button type="button" class="btn savep">Save as preset</button></div><div class="mlines"></div><div class="outw"></div>`;
   const lines=$('.mlines',host),presel=$('.presel',host);
   const drawPresets=()=>{presel.innerHTML='<option value="">My presets…</option>'+Object.keys(db.msePresets).sort().map(n=>`<option>${esc(n)}</option>`).join('')};
-  const drawLines=()=>{lines.innerHTML=MSE.map(l=>`<div class="mline"><div class="mlab">${esc(l.label)}</div><div>${l.sent.flat().map(g=>`<div class="grp">${g.stems?g.stems.map((x,i)=>{const v=arr(st.sel[g.id])[0],on=stemOf(g,v)===x;return`<button type="button" class="chip stem${on?' on':''}" data-g="${g.id}" data-stem="${i}" aria-haspopup="${x.opts.length>1}">${esc(on?cap(fill(v)):x.label)}${x.opts.length>1?'<span class="caret">▾</span>':''}</button>`}).join(''):g.o.map(o=>`<button type="button" class="chip${arr(st.sel[g.id]).includes(o)?' on':''}" data-g="${g.id}" data-v="${esc(o)}">${esc(fill(o))}</button>`).join('')}</div>`).join('')}<input class="cust" data-l="${l.id}" value="${esc(st.custom[l.id]||'')}" placeholder="Add your own wording to this line" aria-label="Extra wording for ${esc(l.label)}"></div></div>`).join('')};
+  const drawLines=()=>{lines.innerHTML=MSE.map(l=>`<div class="mline"><div class="mlab">${esc(l.label)}</div><div>${l.sent.flat().map(g=>`<div class="grp">${g.stems?g.stems.map((x,i)=>{const v=arr(st.sel[g.id])[0],on=stemOf(g,v,st)===x;return`<button type="button" class="chip stem${on?' on':''}" data-g="${g.id}" data-stem="${i}" aria-haspopup="${x.opts.length>1}">${esc(on?cap(fill(v)):x.opts.length===1?cap(fill(x.opts[0])):x.label)}${x.opts.length>1?'<span class="caret">▾</span>':''}</button>`}).join(''):g.menu?menuChip(g,st):g.o.map(o=>`<button type="button" class="chip${arr(st.sel[g.id]).includes(o)?' on':''}" data-g="${g.id}" data-v="${esc(o)}">${esc(cap(fill(o)))}</button>`).join('')}</div>`).join('')}<input class="cust" data-l="${l.id}" value="${esc(st.custom[l.id]||'')}" placeholder="Add your own wording to this line" aria-label="Extra wording for ${esc(l.label)}"></div></div>`).join('')};
   drawPresets();drawLines();
   const out=OutBox(outHost||$('.outw',host),st,()=>mseText(st),'MSE',true);
   const apply=p=>{st.sel=JSON.parse(JSON.stringify(p.sel||{}));st.custom={...(p.custom||{})};drawLines();out.regen(true);dirty()};
   const dirty=()=>builders.forEach(b=>b.onMse&&b.onMse(id));
-  const pick=(g,v)=>{st.sel[g.id]=v||undefined;closeStem();drawLines();out.regen();dirty()};
+  const pick=(g,v,ix)=>{st.sel[g.id]=v||undefined;st.stemIx=st.stemIx||{};if(ix!=null&&v)st.stemIx[g.id]=ix;else delete st.stemIx[g.id];closeStem();drawLines();out.regen();dirty()};
   lines.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const g=GROUPS[b.dataset.g];
-    if(b.dataset.stem!=null){const x=g.stems[+b.dataset.stem],cur=arr(st.sel[g.id])[0],mine=stemOf(g,cur)===x;
+    if(b.dataset.menu){const toggle=v=>{const a=arr(st.sel[g.id]);st.sel[g.id]=a.includes(v)?a.filter(x=>x!==v):[...a,v];
+        b.classList.toggle('on',arr(st.sel[g.id]).length>0);b.firstChild.textContent=menuLabel(g,st);out.regen();dirty()};
+      openMenu(b,g.o.map(o=>({label:cap(fill(o)),value:o,on:arr(st.sel[g.id]).includes(o)})),{toggle:1},v=>toggle(v));return}
+    if(b.dataset.stem!=null){const x=g.stems[+b.dataset.stem],cur=arr(st.sel[g.id])[0],mine=stemOf(g,cur,st)===x;
       if(x.opts.length===1)return pick(g,mine?null:x.opts[0]);
-      openStem(b,x,mine?cur:null,v=>pick(g,v));return}
+      openStem(b,x,mine?cur:null,(v,typed)=>pick(g,v,typed?+b.dataset.stem:null));return}
     const v=b.dataset.v;
     if(g.one)st.sel[g.id]=st.sel[g.id]===v?undefined:v;else{const a=arr(st.sel[g.id]);st.sel[g.id]=a.includes(v)?a.filter(x=>x!==v):[...a,v]}
     $$(`.chip[data-g="${g.id}"]`,lines).forEach(c=>c.classList.toggle('on',arr(st.sel[g.id]).includes(c.dataset.v)));out.regen();dirty()});
@@ -822,7 +839,7 @@ function ImpBuilder(host,id,mseId,outHost){const st=draft.imp;
   const b={rst:out.rst,id,refresh:()=>{labels();out.regen('refresh')},get:out.get,clear:()=>{for(const k of['hx','living','pres','conc','assess','coll','pic','diff'])st[k]='';renderNotes()}};builders.push(b);return b}
 
 /* ---------- datalists ---------- */
-function makeLists(){const L={sexlist:['female','male'],dxlist:[...new Set([...Object.keys(db.dxUsed),...DX])],speclist:SPEC,stlist:STAT,
+function makeLists(){const L={grplist:[...new Set(db.library.map(e=>(e.group||'').trim()).filter(Boolean))],sexlist:['female','male'],dxlist:[...new Set([...Object.keys(db.dxUsed),...DX])],speclist:SPEC,stlist:STAT,
   livlist:['living at home alone','living at home alone with home supports','living at home with {her} spouse','living with family','living in assisted living','living in long-term care','living in a group home','with no fixed address'],
   marlist:['Married','Widowed','Divorced','Divorced x 2','Separated','Single','Common-law'],chlist:['No children','1 child','2 children','3 children','4 children'],
   edulist:['High school education','Some high school','College diploma','University degree','Graduate degree','Trades training'],occlist:['Retired','Retired teacher','Retired nurse','Retired lawyer','Retired engineer','On disability','Unemployed'],
@@ -946,21 +963,21 @@ function drawList(){const el=$('#llist');if(!el)return;const sec=$('#lsec').valu
   el.onkeydown=ev=>{if(ev.key==='Enter'&&ev.target.classList.contains('lr')){libSel=ev.target.dataset.id;drawList();drawEdit()}}}
 function drawEdit(){const el=$('#ledit');const e=db.library.find(x=>x.id===libSel);
   if(!e){el.innerHTML=`<h4>Phrase library</h4><p class="muted">Choose a phrase to edit it, or make a new one.</p><table class="keys"><tr><td><code>***</code></td><td>A blank to fill. After inserting, it is selected; Tab or F2 jumps to the next one.</td></tr><tr><td><code>{a|b|c}</code></td><td>A pick list. You choose when the phrase goes in.</td></tr><tr><td><code>{she} {her} {him} {herself}</code></td><td>Pronouns that follow the She / He / They switch. Capitalise for sentence start: <code>{She}</code>.</td></tr><tr><td><code>{date} {time} {age} {sex}</code></td><td>Today’s date, the time, and the patient bar values.</td></tr></table>`;return}
-  el.innerHTML=`<div style="display:grid;gap:10px"><div class="fgrid"><label><span class="fl">Shortcut (after the dot)</span><input id="le-trigger" value="${esc(e.trigger)}" placeholder="e.g. dsi" autocomplete="off"></label><label><span class="fl">Title</span><input id="le-title" value="${esc(e.title)}"></label><label><span class="fl">Section</span><select id="le-section">${SECTIONS.map(s=>`<option${s===e.section?' selected':''}>${s}</option>`).join('')}</select></label><label class="check" style="align-self:end;min-height:38px"><input type="checkbox" id="le-pinned"${e.pinned?' checked':''}> Show as a button in that section</label></div><span class="fl" id="le-warn" style="color:var(--warn)"></span><label><span class="fl">Text</span><textarea id="le-body">${esc(e.body)}</textarea></label><div class="row"><button type="button" class="btn" id="le-dup">Duplicate</button><button type="button" class="btn quiet" id="le-del">Delete</button></div></div>`;
+  el.innerHTML=`<div style="display:grid;gap:10px"><div class="fgrid"><label><span class="fl">Shortcut (after the dot)</span><input id="le-trigger" value="${esc(e.trigger)}" placeholder="e.g. dsi" autocomplete="off"></label><label><span class="fl">Title</span><input id="le-title" value="${esc(e.title)}"></label><label><span class="fl">Group <span class="muted small">(same group = one ▾ button)</span></span><input id="le-group" list="grplist" value="${esc(e.group||'')}" placeholder="none"></label><label><span class="fl">Section</span><select id="le-section">${SECTIONS.map(s=>`<option${s===e.section?' selected':''}>${s}</option>`).join('')}</select></label><label class="check" style="align-self:end;min-height:38px"><input type="checkbox" id="le-pinned"${e.pinned?' checked':''}> Show as a button in that section</label></div><span class="fl" id="le-warn" style="color:var(--warn)"></span><label><span class="fl">Text</span><textarea id="le-body">${esc(e.body)}</textarea></label><div class="row"><button type="button" class="btn" id="le-dup">Duplicate</button><button type="button" class="btn quiet" id="le-del">Delete</button></div></div>`;
   const warn=()=>{const d=e.trigger&&db.library.find(x=>x!==e&&x.trigger.toLowerCase()===e.trigger.toLowerCase());$('#le-warn').textContent=d?`.${e.trigger} is also used by “${d.title}”. The first one wins.`:''};warn();
   const upd=()=>{libChanged();drawList()};
   $('#le-trigger').oninput=ev=>{e.trigger=ev.target.value.replace(/^\./,'').replace(/[^\w-]/g,'');ev.target.value=e.trigger;warn();upd()};
   $('#le-title').oninput=ev=>{e.title=ev.target.value;upd()};$('#le-section').onchange=ev=>{e.section=ev.target.value;upd()};
-  $('#le-pinned').onchange=ev=>{e.pinned=ev.target.checked;upd()};$('#le-body').oninput=ev=>{e.body=ev.target.value;upd()};
+  $('#le-pinned').onchange=ev=>{e.pinned=ev.target.checked;upd()};$('#le-group').oninput=ev=>{e.group=ev.target.value;upd()};$('#le-body').oninput=ev=>{e.body=ev.target.value;upd()};
   $('#le-dup').onclick=()=>{const c={...e,id:uid(),trigger:e.trigger?e.trigger+'2':'',title:e.title+' (copy)'};db.library.splice(db.library.indexOf(e)+1,0,c);libSel=c.id;upd();drawEdit()};
   armed($('#le-del'),()=>{db.library=db.library.filter(x=>x!==e);libSel=null;upd();drawEdit();toast('Phrase deleted')})}
 function parseCSV(t){const rows=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];
   if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
   else if(c==='"')q=true;else if(c===','){r.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);rows.push(r);r=[];f=''}else f+=c}
   if(f||r.length){r.push(f);rows.push(r)}return rows}
-const toCSV=lib=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';return['trigger,title,section,pinned,body',...lib.map(e=>[e.trigger,e.title,e.section,e.pinned?'yes':'no',e.body].map(q).join(','))].join('\r\n')};
+const toCSV=lib=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';return['trigger,title,section,group,pinned,body',...lib.map(e=>[e.trigger,e.title,e.section,e.group||'',e.pinned?'yes':'no',e.body].map(q).join(','))].join('\r\n')};
 function importEntries(list){let add=0,upd=0;for(const x of list){if(!x)continue;
-  const e={trigger:String(x.trigger||'').replace(/^\./,'').replace(/[^\w-]/g,''),title:String(x.title||x.trigger||'Untitled'),section:SECTIONS.includes(x.section)?x.section:'General',pinned:x.pinned===true||/^(y|yes|true|1)$/i.test(String(x.pinned??'')),body:String(x.body||'')};
+  const e={group:String(x.group||''),trigger:String(x.trigger||'').replace(/^\./,'').replace(/[^\w-]/g,''),title:String(x.title||x.trigger||'Untitled'),section:SECTIONS.includes(x.section)?x.section:'General',pinned:x.pinned===true||/^(y|yes|true|1)$/i.test(String(x.pinned??'')),body:String(x.body||'')};
   if(!e.body.trim())continue;const ex=e.trigger&&byTrigger(e.trigger);if(ex){Object.assign(ex,e);upd++}else{db.library.push({id:uid(),...e});add++}}
   libChanged();drawList();toast(`Imported ${add} new, updated ${upd}`)}
 function showExport(name,text,type){const m=$('#modal');
