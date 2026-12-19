@@ -948,7 +948,7 @@ function libChanged(){persist();scheduleModel();refreshChips()}
 function renderLibrary(){const root=$('#v-library');
   root.innerHTML=`<div class="libbar"><input id="lq" type="search" placeholder="Search shortcuts, titles and text" aria-label="Search library"><select id="lsec" aria-label="Section"><option value="">All sections</option>${SECTIONS.map(s=>`<option>${s}</option>`).join('')}</select><button type="button" class="btn pri" id="lnew">New phrase</button><label class="btn">Import<input type="file" id="limp" accept=".json,.csv,.txt" hidden></label><button type="button" class="btn" id="lexj">Export JSON</button><button type="button" class="btn" id="lexc">Export CSV</button><button type="button" class="btn quiet" id="lreset">Reset to starter set</button></div><p class="muted small" id="lcount" style="margin:0 0 8px"></p><div class="libgrid"><div class="liblist" id="llist"></div><div class="libedit" id="ledit"></div></div>`;
   $('#lq').oninput=drawList;$('#lsec').onchange=drawList;
-  $('#lnew').onclick=()=>{const sec=$('#lsec').value||'General';const e={id:uid(),trigger:'',title:'New phrase',section:sec,pinned:true,body:''};db.library.unshift(e);libSel=e.id;libChanged();drawList();drawEdit();$('#le-trigger').focus()};
+  $('#lnew').onclick=()=>{if(libBusy())return;const sec=$('#lsec').value||'General';libDraft={id:uid(),trigger:'',title:'',section:sec,pinned:true,group:'',body:''};libEditing=true;libDirty=false;drawList();drawEdit();$('#le-trigger').focus()};
   $('#limp').onchange=async e=>{const f=e.target.files[0];if(!f)return;const t=await f.text();e.target.value='';
     try{if(/^\s*[\[{]/.test(t)){const j=JSON.parse(t);importEntries(Array.isArray(j)?j:(j.library||[]))}else{const rows=parseCSV(t).filter(r=>r.some(x=>x.trim()));const h=rows.shift().map(x=>x.trim().toLowerCase());importEntries(rows.map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]]))))}}
     catch(err){toast('Could not read that file')}};
@@ -959,18 +959,36 @@ function renderLibrary(){const root=$('#v-library');
 function drawList(){const el=$('#llist');if(!el)return;const sec=$('#lsec').value;let list=db.library.filter(e=>!sec||e.section===sec);list=searchLib($('#lq').value,list);
   $('#lcount').textContent=`${list.length} of ${db.library.length} phrases · type a dot and the shortcut in any note box`;
   el.innerHTML=list.map(e=>`<div class="lr${e.id===libSel?' on':''}" data-id="${esc(e.id)}" tabindex="0"><b>${e.trigger?'.'+esc(e.trigger):'—'}</b><span class="t">${esc(e.title)}${e.pinned?' <span class="muted small">· button</span>':''}</span><span class="s">${esc(e.section)} · ${esc(e.body.replace(/\n/g,' '))}</span></div>`).join('')||'<p class="muted" style="padding:14px">No phrases match.</p>';
-  el.onclick=ev=>{const r=ev.target.closest('.lr');if(!r)return;libSel=r.dataset.id;drawList();drawEdit()};
-  el.onkeydown=ev=>{if(ev.key==='Enter'&&ev.target.classList.contains('lr')){libSel=ev.target.dataset.id;drawList();drawEdit()}}}
-function drawEdit(){const el=$('#ledit');const e=db.library.find(x=>x.id===libSel);
+  el.onclick=ev=>{const r=ev.target.closest('.lr');if(!r||libBusy())return;libSel=r.dataset.id;libDraft=null;libEditing=false;drawList();drawEdit()};
+  el.ondblclick=ev=>{const r=ev.target.closest('.lr');if(!r||libBusy())return;libSel=r.dataset.id;libDraft=null;libEditing=true;libDirty=false;drawList();drawEdit();$('#le-body').focus()};
+  el.onkeydown=ev=>{if(ev.key==='Enter'&&ev.target.classList.contains('lr')&&!libBusy()){libSel=ev.target.dataset.id;libDraft=null;libEditing=false;drawList();drawEdit()}}}
+let libEditing=false,libDraft=null,libDirty=false;
+const libBusy=()=>{if(libEditing&&libDirty){toast('Save or cancel your changes first');const b=$('#le-save');if(b)b.focus();return true}return false};
+function drawEdit(){const el=$('#ledit');const e=libDraft||db.library.find(x=>x.id===libSel);
   if(!e){el.innerHTML=`<h4>Phrase library</h4><p class="muted">Choose a phrase to edit it, or make a new one.</p><table class="keys"><tr><td><code>***</code></td><td>A blank to fill. After inserting, it is selected; Tab or F2 jumps to the next one.</td></tr><tr><td><code>{a|b|c}</code></td><td>A pick list. You choose when the phrase goes in.</td></tr><tr><td><code>{she} {her} {him} {herself}</code></td><td>Pronouns that follow the She / He / They switch. Capitalise for sentence start: <code>{She}</code>.</td></tr><tr><td><code>{date} {time} {age} {sex}</code></td><td>Today’s date, the time, and the patient bar values.</td></tr></table>`;return}
-  el.innerHTML=`<div style="display:grid;gap:10px"><div class="fgrid"><label><span class="fl">Shortcut (after the dot)</span><input id="le-trigger" value="${esc(e.trigger)}" placeholder="e.g. dsi" autocomplete="off"></label><label><span class="fl">Title</span><input id="le-title" value="${esc(e.title)}"></label><label><span class="fl">Group <span class="muted small">(same group = one ▾ button)</span></span><input id="le-group" list="grplist" value="${esc(e.group||'')}" placeholder="none"></label><label><span class="fl">Section</span><select id="le-section">${SECTIONS.map(s=>`<option${s===e.section?' selected':''}>${s}</option>`).join('')}</select></label><label class="check" style="align-self:end;min-height:38px"><input type="checkbox" id="le-pinned"${e.pinned?' checked':''}> Show as a button in that section</label></div><span class="fl" id="le-warn" style="color:var(--warn)"></span><label><span class="fl">Text</span><textarea id="le-body">${esc(e.body)}</textarea></label><div class="row"><button type="button" class="btn" id="le-dup">Duplicate</button><button type="button" class="btn quiet" id="le-del">Delete</button></div></div>`;
-  const warn=()=>{const d=e.trigger&&db.library.find(x=>x!==e&&x.trigger.toLowerCase()===e.trigger.toLowerCase());$('#le-warn').textContent=d?`.${e.trigger} is also used by “${d.title}”. The first one wins.`:''};warn();
-  const upd=()=>{libChanged();drawList()};
-  $('#le-trigger').oninput=ev=>{e.trigger=ev.target.value.replace(/^\./,'').replace(/[^\w-]/g,'');ev.target.value=e.trigger;warn();upd()};
-  $('#le-title').oninput=ev=>{e.title=ev.target.value;upd()};$('#le-section').onchange=ev=>{e.section=ev.target.value;upd()};
-  $('#le-pinned').onchange=ev=>{e.pinned=ev.target.checked;upd()};$('#le-group').oninput=ev=>{e.group=ev.target.value;upd()};$('#le-body').oninput=ev=>{e.body=ev.target.value;upd()};
-  $('#le-dup').onclick=()=>{const c={...e,id:uid(),trigger:e.trigger?e.trigger+'2':'',title:e.title+' (copy)'};db.library.splice(db.library.indexOf(e)+1,0,c);libSel=c.id;upd();drawEdit()};
-  armed($('#le-del'),()=>{db.library=db.library.filter(x=>x!==e);libSel=null;upd();drawEdit();toast('Phrase deleted')})}
+  if(!libEditing){
+    el.innerHTML=`<div style="display:grid;gap:12px"><div class="row" style="justify-content:space-between;align-items:baseline"><h3 style="font-size:18px">${esc(e.title)}</h3><span class="muted small">${esc(e.section)}</span></div>
+      <div class="small muted">${e.trigger?`Shortcut <code>.${esc(e.trigger)}</code>`:'No shortcut'} · ${e.group?`Group: ${esc(e.group)}`:'No group'} · ${e.pinned?'Shown as a button':'Not shown as a button'}</div>
+      <pre class="prev" style="margin:0;font-family:inherit">${esc(e.body)}</pre>
+      <div class="row"><button type="button" class="btn quiet" id="le-del">Delete</button><button type="button" class="btn" id="le-dup">Duplicate</button><button type="button" class="btn pri" id="le-edit">Edit</button></div></div>`;
+    $('#le-edit').onclick=()=>{libEditing=true;libDirty=false;drawEdit();$('#le-body').focus()};
+    $('#le-dup').onclick=()=>{libDraft={...e,id:uid(),trigger:e.trigger?e.trigger+'2':'',title:e.title+' (copy)'};libEditing=true;libDirty=true;drawEdit();$('#le-title').select()};
+    armed($('#le-del'),()=>{db.library=db.library.filter(x=>x!==e);libSel=null;libChanged();drawList();drawEdit();toast('Phrase deleted')});
+    return}
+  const isNew=!!libDraft;
+  el.innerHTML=`<div style="display:grid;gap:10px"><div class="row" style="justify-content:space-between;align-items:baseline"><h3 style="font-size:18px">${isNew?'New phrase':'Editing phrase'}</h3><span class="muted small">Ctrl+Enter saves · Esc cancels</span></div><div class="fgrid"><label><span class="fl">Shortcut (after the dot)</span><input id="le-trigger" value="${esc(e.trigger)}" placeholder="e.g. dsi" autocomplete="off"></label><label><span class="fl">Title</span><input id="le-title" value="${esc(e.title)}"></label><label><span class="fl">Group <span class="muted small">(same group = one ▾ button)</span></span><input id="le-group" list="grplist" value="${esc(e.group||'')}" placeholder="none"></label><label><span class="fl">Section</span><select id="le-section">${SECTIONS.map(x=>`<option${x===e.section?' selected':''}>${x}</option>`).join('')}</select></label><label class="check" style="min-height:38px"><input type="checkbox" id="le-pinned"${e.pinned?' checked':''}> Show as a button in that section</label></div><span class="fl" id="le-warn" style="color:var(--warn)"></span><label><span class="fl">Text</span><textarea id="le-body">${esc(e.body)}</textarea></label><div class="row">${isNew?'':'<button type="button" class="btn quiet" id="le-del">Delete</button>'}<button type="button" class="btn" id="le-cancel">Cancel</button><button type="button" class="btn pri" id="le-save">Save</button></div></div>`;
+  const trig=$('#le-trigger');
+  const warn=()=>{const t=trig.value;const d=t&&db.library.find(x=>x.id!==e.id&&x.trigger&&x.trigger.toLowerCase()===t.toLowerCase());$('#le-warn').textContent=d?`.${t} is also used by “${d.title}”. The first one wins.`:''};warn();
+  trig.oninput=()=>{const c=trig.value.replace(/^\./,'').replace(/[^\w-]/g,'');if(c!==trig.value)trig.value=c;warn()};
+  el.addEventListener('input',()=>{libDirty=true});el.addEventListener('change',()=>{libDirty=true});
+  const save=()=>{const body=$('#le-body').value;if(!body.trim()){toast('Add some text first');$('#le-body').focus();return}
+    const t=$('#le-title').value.trim()||body.trim().slice(0,40);
+    Object.assign(e,{trigger:trig.value,title:t,group:$('#le-group').value.trim(),section:$('#le-section').value,pinned:$('#le-pinned').checked,body});
+    if(isNew)db.library.unshift(e);libDraft=null;libEditing=false;libDirty=false;libSel=e.id;libChanged();makeLists();drawList();drawEdit();toast('Phrase saved')};
+  const cancel=()=>{libEditing=false;libDirty=false;if(isNew){libDraft=null}drawList();drawEdit()};
+  $('#le-save').onclick=save;$('#le-cancel').onclick=cancel;
+  el.onkeydown=ev=>{if(!libEditing)return;if(ev.key==='Enter'&&(ev.ctrlKey||ev.metaKey)){ev.preventDefault();save()}else if(ev.key==='Escape'){ev.preventDefault();cancel()}};
+  if(!isNew)armed($('#le-del'),()=>{db.library=db.library.filter(x=>x!==e);libSel=null;libEditing=false;libDirty=false;libChanged();drawList();drawEdit();toast('Phrase deleted')})}
 function parseCSV(t){const rows=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];
   if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
   else if(c==='"')q=true;else if(c===','){r.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);rows.push(r);r=[];f=''}else f+=c}
