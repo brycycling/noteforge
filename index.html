@@ -76,7 +76,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .jump{display:flex;gap:6px;padding:0 0 12px;margin-bottom:6px}
 .jump a{flex:none;font-size:13px;color:var(--mut);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:4px 11px}
 .jump a:hover{color:var(--acc);border-color:var(--acc)}
-.card{border:1px solid var(--line);border-radius:12px;background:var(--bg);margin:0 0 14px;scroll-margin-top:120px}
+.card{border:1px solid var(--line);border-radius:12px;background:var(--bg);margin:0 0 10px;scroll-margin-top:120px}
 .card>header{display:flex;align-items:center;gap:8px;padding:10px 12px 10px 16px;border-bottom:1px solid var(--line);background:var(--zone);border-radius:12px 12px 0 0;flex-wrap:wrap}
 .card>header h3{font-size:17px;flex:1}
 .tog{cursor:pointer;user-select:none}.tog:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
@@ -85,7 +85,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .card.collapsed>.body{display:none}.card.collapsed>header{border-bottom:0;border-radius:12px}
 .colall{padding:12px 12px 0;display:flex;flex-wrap:wrap;gap:4px 12px;white-space:nowrap}.colall .link{text-decoration:none;color:var(--mut)}.colall .link:hover{color:var(--acc)}
 @media(prefers-reduced-motion:reduce){.chev{transition:none}}
-.card .body{padding:12px 16px 16px}
+.card .body{padding:10px 12px 12px}
 .cerner{font-size:13px;color:var(--mut);border:1px dashed var(--line);border-radius:10px;padding:8px 14px;margin:0 0 14px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 .chip{border:1px solid var(--line);background:var(--field);color:var(--ink);border-radius:999px;padding:5px 11px;font:14px/1.3 Inter,sans-serif;cursor:pointer;min-height:32px}
@@ -160,20 +160,26 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:10px 0 28px}
 .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
 .side{display:none}.rsz{display:none}.sidetog{display:none;place-items:center;width:34px;height:34px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--mut);cursor:pointer;margin:0 0 10px auto}.sidetog:hover{color:var(--acc);border-color:var(--acc)}.notewrap.sidecol .sidetog{margin:0}
 .notecol{max-width:1180px;width:100%;margin:0 auto}
-.outbar{border:1px solid var(--line);border-radius:12px;padding:12px 14px 14px;background:var(--bg);position:relative}
+.vbar{display:none;position:sticky;top:112px;align-self:start;height:calc(100vh - 132px);width:20px;padding:0;border:0;background:none;cursor:pointer}
+.vbar::before{content:'';position:absolute;top:0;bottom:0;left:50%;width:4px;margin-left:-2px;border-radius:3px;background:var(--line);transition:background .15s}
+.vbar:hover::before,.vbar:focus-visible::before{background:var(--acc)}.vbar:focus-visible{outline:none}
+.vbar .arr{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:20px;height:20px;border-radius:50%;background:var(--field);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;line-height:1;color:var(--mut)}
+.vbar:hover .arr{color:var(--acc);border-color:var(--acc)}
+@media(prefers-reduced-motion:reduce){.vbar::before{transition:none}}
+.outbar{border:1px solid var(--line);border-radius:12px;padding:10px 12px 12px;background:var(--bg);position:relative}
 .outbar .outtext{margin:0;font-family:inherit;font-size:14.5px;min-height:120px}
 .outtog{display:none;place-items:center;width:30px;height:30px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--mut);cursor:pointer;position:absolute;top:10px;right:10px}.outtog:hover{color:var(--acc);border-color:var(--acc)}
 .outcol .outbar{padding:8px 6px;border-color:transparent;background:none}.outcol .outbar .outin{display:none}.outcol .outtog{position:static}
-.outbar .nbhead{padding-right:36px}
-.bxh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px 10px 14px;border-bottom:1px solid var(--line);background:var(--zone);border-radius:12px 12px 0 0}
+.outbar .nbhead{padding-right:0}
+.bxh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--zone);border-radius:12px 12px 0 0}
 .bxh .bxtype{width:auto;max-width:280px;font-weight:600;font-family:"Space Grotesk",Inter,sans-serif;font-size:15px;min-height:36px}
 .bxhd{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut)}.bxhd input{width:170px;min-height:34px;font-size:14px}
 .bxh .sp{flex:1}.rb button:disabled{opacity:.35;cursor:default}
 .addbox{margin:4px 0 20px}
 .secbox .ed textarea{min-height:120px;font-size:15.5px}
-.sacts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.sacts .sp{flex:1}
+.sacts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.sacts .sp{flex:1}
 .addt[aria-expanded=true]{background:var(--zone);border-color:var(--acc);color:var(--acc)}
-.addp{margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--zone)}.addp[hidden]{display:none}
+.addp{margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--zone)}.addp[hidden]{display:none}
 .addp .chip{background:var(--field)}.addp .chip.on{background:var(--on)}
 .notewrap{display:flex;flex-direction:column;gap:14px}
 .notebox{border:1px solid var(--line);border-radius:12px;padding:12px 14px 14px;background:var(--bg)}
@@ -197,17 +203,20 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:10px 0 28px}
  .side a.on{background:var(--zone);border-left-color:var(--acc);font-weight:600}
  .notecol>.jump{display:none}
  .notewrap{grid-template-columns:200px minmax(0,1fr);gap:24px}
- .notewrap.boxes{grid-template-columns:200px minmax(0,1fr) 380px}
- .notewrap.boxes.sidecol{grid-template-columns:44px minmax(0,1fr) 380px}
- .notewrap.boxes.outcol{grid-template-columns:200px minmax(0,1fr) 44px}
- .notewrap.boxes.sidecol.outcol{grid-template-columns:44px minmax(0,1fr) 44px}
  .outbar{position:sticky;top:124px;align-self:start}
  .outbar .outtext{max-height:calc(100vh - 260px);overflow:auto}
  .outtog{display:grid}
  .notewrap.sidecol{grid-template-columns:44px minmax(0,1fr)}
  .notewrap.sidecol .side>:not(.sidetog){display:none}
  .sidetog{display:grid}
- main.full{max-width:none;padding-left:16px;padding-right:20px}
+ .notewrap.boxes{grid-template-columns:200px 20px minmax(0,1fr) 20px 360px;column-gap:0}
+ .notewrap.boxes.sidecol{grid-template-columns:0 20px minmax(0,1fr) 20px 360px}
+ .notewrap.boxes.outcol{grid-template-columns:200px 20px minmax(0,1fr) 20px 0}
+ .notewrap.boxes.sidecol.outcol{grid-template-columns:0 20px minmax(0,1fr) 20px 0}
+ .notewrap.boxes.sidecol .side,.notewrap.boxes.outcol .outbar{display:none}
+ .vbar{display:block}
+ .notewrap.boxes>.side{grid-column:1;grid-row:1}.notewrap.boxes>.vl{grid-column:2;grid-row:1}.notewrap.boxes>.notecol{grid-column:3;grid-row:1}.notewrap.boxes>.vr{grid-column:4;grid-row:1}.notewrap.boxes>.outbar{grid-column:5;grid-row:1}
+ main.full{max-width:none;padding:10px 6px 30px}
  .rsz{display:block;align-self:stretch;cursor:col-resize;position:relative;touch-action:none}
  .rsz::after{content:'';position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;border-radius:2px;background:transparent;transition:background .15s}
  .rsz:hover::after,.rsz.drag::after,.rsz:focus-visible::after{background:var(--acc)}
@@ -930,20 +939,20 @@ function renderNote(){const view='note',root=$('#v-note'),B=boxes(),T=curT();
   const typeOpts=b=>BPRESETS.map(([k,l,o])=>{const taken=BUILDER_KINDS.includes(o.kind)&&usedBy(o.kind)&&usedBy(o.kind)!==b;return`<option value="${k}"${b.p===k?' selected':''}${taken?' disabled':''}>${esc(l)}${taken?' (in use)':''}</option>`}).join('')+(b.p==='custom'?`<option value="custom" selected>${esc(b.label)}</option>`:'');
   const loadUI=`<select class="tpick" aria-label="Template">${opts}</select><button type="button" class="btn sm tload">Load</button>`;
   root.innerHTML=`<div class="notewrap boxes${sc?' sidecol':''}${oc?' outcol':''}">
-   <nav class="side" aria-label="Boxes"><button type="button" class="sidetog" aria-label="${sc?'Expand':'Collapse'} left sidebar" title="${sc?'Expand':'Collapse'} left sidebar">${sc?'»':'«'}</button>
+   <nav class="side" aria-label="Boxes">
     <div class="tsel"><span class="sidecap" style="padding:0">Start from a template</span><div style="display:flex;gap:6px">${loadUI}</div><a href="#templates">Edit templates</a></div>
     ${B.map(b=>`<a href="#note" data-to="${esc(b.id)}">${esc(b.label)}</a>`).join('')}
     <div class="colall" style="flex-direction:column;gap:6px"><button type="button" class="link small savet">Save layout as template</button><button type="button" class="link small resetl">Reset to one box</button></div></nav>
-   <div class="notecol"><div class="tmpl-top"><span class="muted small">Template</span>${loadUI}</div>
+   <button type="button" class="vbar vl" aria-label="${sc?'Show':'Hide'} left sidebar" title="${sc?'Show':'Hide'} left sidebar" aria-expanded="${!sc}"><span class="arr">${sc?'›':'‹'}</span></button><div class="notecol"><div class="tmpl-top"><span class="muted small">Template</span>${loadUI}</div>
     ${B.map((b,i)=>`<section class="card box" data-k="${esc(b.id)}" data-id="${esc(b.id)}"><header class="bxh"><select class="bxtype" aria-label="Box type">${typeOpts(b)}</select><label class="bxhd"><span>Heading</span><input class="bxhin" value="${esc(b.heading)}" placeholder="none" aria-label="Heading in combined output"></label><span class="sp"></span><span class="rb"><button type="button" data-a="up" aria-label="Move up"${i?'':' disabled'}>↑</button><button type="button" data-a="dn" aria-label="Move down"${i<B.length-1?'':' disabled'}>↓</button><button type="button" data-a="rm" aria-label="Remove box"${B.length>1?'':' disabled'}>✕</button></span></header>
       <div class="body"><div class="secbox"></div><div class="sacts">${b.kind==='free'?'':`<button type="button" class="btn addt" aria-expanded="${OS.has(b.id)}">Add<span class="caret">${OS.has(b.id)?'▴':'▾'}</span></button>`}<button type="button" class="btn sfmt" aria-haspopup="true">Format<span class="caret">▾</span></button><span class="sp"></span><button type="button" class="btn quiet sclr">Clear</button><button type="button" class="btn scp">Copy</button></div><div class="addp"${OS.has(b.id)&&b.kind!=='free'?'':' hidden'}></div></div></section>`).join('')}
-    <button type="button" class="btn addbox" aria-haspopup="true">+ Add box<span class="caret">▾</span></button></div>
-   <aside class="outbar" aria-label="Combined output"><button type="button" class="outtog" aria-label="${oc?'Show':'Hide'} combined output" title="${oc?'Show':'Hide'} combined output">${oc?'‹':'›'}</button>
+    <button type="button" class="btn addbox" aria-haspopup="true">+ Add box<span class="caret">▾</span></button></div><button type="button" class="vbar vr" aria-label="${oc?'Show':'Hide'} combined output" title="${oc?'Show':'Hide'} combined output" aria-expanded="${!oc}"><span class="arr">${oc?'‹':'›'}</span></button>
+   <aside class="outbar" aria-label="Combined output">
     <div class="outin"><div class="nbhead"><h3>Combined output</h3><span class="muted small">All boxes, in order</span></div><pre class="outtext prev"></pre><div class="acts"><button type="button" class="btn pri ocp">Copy all</button></div></div></aside></div>`;
   const wrap=$('.notewrap',root);
   const relayout=()=>requestAnimationFrame(()=>editors.forEach(e=>e.ta.isConnected&&e.autosize()));
-  $('.sidetog',root).onclick=()=>{db.settings.sideCollapsed=!db.settings.sideCollapsed;persist();renderNotes()};
-  $('.outtog',root).onclick=()=>{db.settings.outCollapsed=!db.settings.outCollapsed;persist();renderNotes()};
+  $('.vbar.vl',root).onclick=()=>{db.settings.sideCollapsed=!db.settings.sideCollapsed;persist();renderNotes()};
+  $('.vbar.vr',root).onclick=()=>{db.settings.outCollapsed=!db.settings.outCollapsed;persist();renderNotes()};
   const anyText=()=>B.some(b=>(draft.btext[b.id]||'').trim());
   $$('.tload',root).forEach(btn=>{const sel=btn.previousElementSibling;const doLoad=()=>{const t=allT().find(x=>x.id===sel.value);if(!t)return;db.settings.template=t.id;db.settings.boxes=layoutFromTemplate(t);persist();renderNotes();toast(`Loaded ${t.name}`)};
     btn.onclick=()=>{if(anyText()&&!btn.dataset.armed){btn.dataset.armed='1';btn.textContent='Replace boxes?';setTimeout(()=>{if(btn.dataset.armed){delete btn.dataset.armed;btn.textContent='Load'}},3000);return}delete btn.dataset.armed;doLoad()}});
@@ -1174,7 +1183,7 @@ function route(){let h=location.hash.slice(1);if(h==='progress'||h==='consult')h
   requestAnimationFrame(()=>editors.forEach(e=>e.ta.isConnected&&e.autosize()))}
 addEventListener('hashchange',route);
 
-applyTheme();parseMyWords();makeLists();buildModel();renderNotes();route();
+db.settings.sideCollapsed=true;db.settings.outCollapsed=true;applyTheme();parseMyWords();makeLists();buildModel();renderNotes();route();
 }
 </script>
 </body>
