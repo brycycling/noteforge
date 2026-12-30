@@ -175,7 +175,9 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:10px 0 28px}
 .bxh .bxtype{width:auto;max-width:280px;font-weight:600;font-family:"Space Grotesk",Inter,sans-serif;font-size:15px;min-height:36px}
 .bxhd{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut)}.bxhd input{width:170px;min-height:34px;font-size:14px}
 .bxh .sp{flex:1}.rb button:disabled{opacity:.35;cursor:default}
-.addbox{margin:4px 0 20px}
+.addbox{display:flex;width:calc(100% - 26px);margin:2px 13px 20px;min-height:46px;justify-content:center;border:1.5px dashed color-mix(in srgb,var(--mut) 45%,transparent);border-radius:10px;background:transparent;color:var(--mut);font-weight:500}
+.addbox:hover,.addbox:focus-visible{border-color:var(--acc);color:var(--acc);background:transparent}
+.grip{height:12px;margin:2px 0 -2px;cursor:ns-resize;display:grid;place-items:center;touch-action:none;border-radius:6px}.grip::before{content:'';width:42px;height:4px;border-radius:3px;background:var(--line)}.grip:hover::before,.grip.drag::before{background:var(--acc)}
 .secbox .ed textarea{min-height:120px;font-size:15.5px}
 .sacts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.sacts .sp{flex:1}
 .addt[aria-expanded=true]{background:var(--zone);border-color:var(--acc);color:var(--acc)}
@@ -612,7 +614,7 @@ function Editor(host,o={}){
   const box=document.createElement('div');box.className='ed'+(o.one?' one':'')+(o.fixed?' fixed':'');
   box.innerHTML=(o.fixed?'<div class="edin">':'')+'<div class="mirror" aria-hidden="true"></div><textarea spellcheck="true"></textarea>'+(o.fixed?'</div>':'');host.appendChild(box);ed.box=box;ed.fixed=!!o.fixed;
   const ta=ed.ta=$('textarea',box);ed.mirror=$('.mirror',box);ta.placeholder=o.placeholder||'';if(o.label)ta.setAttribute('aria-label',o.label);
-  ed.autosize=()=>{if(!ta.offsetParent)return;ta.style.height='auto';ta.style.height=ta.scrollHeight+'px'};
+  ed.autosize=()=>{if(!ta.offsetParent)return;ta.style.height='auto';ta.style.height=Math.max(ta.scrollHeight,ed.minH||0)+'px'};
   ed.paint=()=>{const v=ta.value,p=ta.selectionStart;let g='';
     if(db.settings.predict&&!ed.suppress&&document.activeElement===ta&&p===ta.selectionEnd&&!(pop.open&&pop.ed===ed)){const nx=v[p];if(nx===undefined||nx==='\n')g=Model.predict(v.slice(0,p))}
     ed.ghost=g;ed.mirror.innerHTML=esc(v.slice(0,p))+'<span class="mk">'+esc(g)+'</span>'+esc(v.slice(p))+'​';
@@ -965,7 +967,15 @@ function renderNote(){const view='note',root=$('#v-note'),B=boxes(),T=curT();
   for(const k in SEC)delete SEC[k];
   B.forEach((b,i)=>{const card=$(`.card[data-id="${b.id}"]`,root),panel=$('.addp',card);io.observe(card);
     const ed=SEC[b.id]=Editor($('.secbox',card),{label:b.label,placeholder:b.kind==='free'?'Type here. Choose a box type above to get phrase buttons or a builder.':b.kind==='phrases'?'Type here, use .shortcuts, or press Add for phrases':'Type here, or press Add to build this section',onChange:v=>{draft.btext[b.id]=v;saveDraft();relabel();updateOut()}});
+    const BH=db.settings.boxH||(db.settings.boxH={});ed.minH=BH[b.id]||(i===0?260:0);
     ed.set(draft.btext[b.id]||'');
+    const grip=document.createElement('div');grip.className='grip';grip.title='Drag to resize · double-click to reset';grip.setAttribute('role','separator');grip.setAttribute('aria-orientation','horizontal');grip.setAttribute('aria-label','Resize box');grip.tabIndex=0;$('.secbox',card).appendChild(grip);
+    grip.addEventListener('pointerdown',e=>{e.preventDefault();grip.setPointerCapture(e.pointerId);grip.classList.add('drag');const y0=e.clientY,h0=ed.ta.offsetHeight;
+      const mv=ev=>{ed.minH=Math.max(64,Math.round(h0+ev.clientY-y0));ed.autosize()};
+      const up=()=>{grip.classList.remove('drag');grip.removeEventListener('pointermove',mv);grip.removeEventListener('pointerup',up);grip.removeEventListener('pointercancel',up);BH[b.id]=ed.minH;persist()};
+      grip.addEventListener('pointermove',mv);grip.addEventListener('pointerup',up);grip.addEventListener('pointercancel',up)});
+    grip.addEventListener('dblclick',()=>{delete BH[b.id];ed.minH=i===0?260:0;ed.autosize();persist()});
+    grip.addEventListener('keydown',e=>{if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return;e.preventDefault();ed.minH=Math.max(64,(ed.minH||ed.ta.offsetHeight)+(e.key==='ArrowDown'?30:-30));ed.autosize();BH[b.id]=ed.minH;persist()});
     $('.bxtype',card).onchange=e=>{const p=BPRESETS.find(x=>x[0]===e.target.value);if(!p)return;const wasHead=b.heading,oldDefault=(BPRESETS.find(x=>x[0]===b.p)||[,,{}])[2].heading;
       Object.assign(b,{p:p[0],label:p[1],kind:p[2].kind,chips:[...(p[2].chips||[])]});if(!wasHead||wasHead===oldDefault)b.heading=p[2].heading;
       const S=openSet();if(b.kind!=='free')S.add(b.id);db.settings.openAdd=[...S];persist();renderNotes()};
