@@ -161,7 +161,9 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:10px 0 28px}
 .side{display:none}.rsz{display:none}
 .notewrap{display:flex;flex-direction:column;gap:14px}
 .notebox{border:1px solid var(--line);border-radius:12px;padding:12px 14px 14px;background:var(--bg)}
-.nbhead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px}.nbhead h3{font-size:17px}
+.nbhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}.nbhead .nfmt{margin-left:auto}
+#stempop .mi.two{flex-direction:column;align-items:flex-start;justify-content:center;gap:0;padding:6px 12px;min-height:44px}#stempop .mi.two small{font-weight:400;color:var(--mut);font-size:12px}
+#stempop.wide{width:300px}.nbhead h3{font-size:17px}
 .ed.fixed{height:30vh;min-height:200px;overflow:auto}
 .edin{position:relative;min-height:100%}
 .ed.fixed textarea{min-height:100%}
@@ -724,9 +726,9 @@ const stemPop=document.createElement('div');stemPop.id='stempop';stemPop.hidden=
 let stemAnchor=null;
 function closeStem(){stemPop.hidden=true;if(stemAnchor){stemAnchor.setAttribute('aria-expanded','false');stemAnchor=null}}
 function openMenu(btn,items,o,done){if(stemAnchor===btn&&!stemPop.hidden)return closeStem();closeStem();stemAnchor=btn;btn.setAttribute('aria-expanded','true');
-  stemPop.innerHTML=items.map(it=>`<button type="button" class="mi${it.on?' on':''}" data-v="${esc(it.value)}" role="menuitem"${it.title?` title="${esc(it.title)}"`:''}>${esc(it.label)}</button>`).join('')+
+  stemPop.classList.toggle('wide',!!o.wide);stemPop.innerHTML=items.map(it=>`<button type="button" class="mi${it.on?' on':''}${it.desc?' two':''}" data-v="${esc(it.value)}" role="menuitem"${it.title?` title="${esc(it.title)}"`:''}>${esc(it.label)}${it.desc?`<small>${esc(it.desc)}</small>`:''}</button>`).join('')+
     (o.typed?`<div class="custrow"><input placeholder="${esc(o.typed.placeholder)}" aria-label="Type your own" value="${esc(o.typed.value||'')}"><button type="button" class="btn sm pri">Use</button></div>`:'')+(o.remove?'<button type="button" class="mi rm" data-rm="1">Remove</button>':'');
-  stemPop.hidden=false;const r=btn.getBoundingClientRect();stemPop.style.left=Math.max(8,Math.min(r.left,innerWidth-268))+scrollX+'px';stemPop.style.top=r.bottom+scrollY+6+'px';
+  stemPop.hidden=false;const r=btn.getBoundingClientRect(),pw=stemPop.offsetWidth;stemPop.style.left=Math.max(8,r.left+pw>innerWidth-8?r.right-pw:r.left)+scrollX+'px';stemPop.style.top=r.bottom+scrollY+6+'px';
   const inp=$('input',stemPop);const useTyped=()=>{const t=inp.value.trim();if(t)done(t,true)};
   stemPop.onclick=e=>{const m=e.target.closest('[data-v]');if(m){if(o.toggle){m.classList.toggle('on');done(m.dataset.v);return}if(o.keep&&!m.querySelector('.tick'))m.insertAdjacentHTML('beforeend',' <span class="muted small tick">✓</span>');done(m.dataset.v);return}if(e.target.closest('[data-rm]'))return done(null);if(e.target.closest('.btn'))useTyped()};
   if(inp)inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();useTyped()}};
@@ -734,7 +736,7 @@ function openMenu(btn,items,o,done){if(stemAnchor===btn&&!stemPop.hidden)return 
 function openStem(btn,x,cur,done){const typedVal=cur&&!x.opts.includes(cur)?cap(cur):'';
   openMenu(btn,x.opts.map(o=>({label:cap(fill(o)),value:o,on:o===cur})),{typed:{placeholder:x.pre?cap(x.pre)+' …':'Type your own',value:typedVal},remove:!!cur},(v,typed)=>{
     if(typed&&x.pre&&!v.toLowerCase().startsWith(x.pre))v=x.pre+' '+v;if(typed)v=v.charAt(0).toLowerCase()+v.slice(1);done(v,typed)})}
-document.addEventListener('click',e=>{if(!stemPop.hidden&&!e.target.closest('#stempop')&&!e.target.closest('.chip.stem,.chip.grpc'))closeStem()});
+document.addEventListener('click',e=>{if(!stemPop.hidden&&!e.target.closest('#stempop')&&!e.target.closest('.chip.stem,.chip.grpc,.nfmt'))closeStem()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!stemPop.hidden){const a=stemAnchor;closeStem();if(a)a.focus()}});
 addEventListener('resize',closeStem);
 function MseBuilder(host,id,outHost){
@@ -867,7 +869,7 @@ function renderNote(){const view='note',root=$('#v-note'),T=curT(),cfg=T.section
   const links=cfg.filter(x=>x.type!=='cerner'&&x.type!=='text').map(s=>`<a href="#note" data-to="${s.k}">${esc(s.h)}</a>`).join('');
   root.innerHTML=`<div class="notewrap"><nav class="side" aria-label="Sections"><div class="tsel"><span class="sidecap" style="padding:0">Template</span><select class="tpick" aria-label="Template">${opts}</select><a href="#templates">Edit templates</a></div>${links}<div class="colall"><button type="button" class="link small" data-c="1">Collapse all</button><button type="button" class="link small" data-c="0">Expand all</button></div></nav><div class="rsz" data-r="side" role="separator" aria-orientation="vertical" aria-label="Resize section list" tabindex="0" title="Drag to resize · double-click to reset"></div><div class="notecol"><div class="tmpl-top"><span class="muted small">Template</span><select class="tpick" aria-label="Template">${opts}</select><a class="small" href="#templates">Edit</a></div><nav class="jump scroll" aria-label="Sections">${links}</nav>`+
    cfg.map(s=>s.type==='text'?'':s.type==='cerner'?`<div class="cerner">${esc(s.h)}</div>`:`<section class="card${colSet().has(s.h)?' collapsed':''}" data-k="${s.k}" data-h="${esc(s.h)}"><header class="tog" role="button" tabindex="0" aria-expanded="${!colSet().has(s.h)}"><h3>${esc(s.h)}</h3><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></header><div class="body"></div></section>`).join('')+
-   `</div><div class="rsz" data-r="mid" role="separator" aria-orientation="vertical" aria-label="Resize quick select column" tabindex="0" title="Drag to resize · double-click to reset"></div><aside class="notebox" aria-label="Note"><div class="nbhead"><h3>Note</h3><span class="muted small">Each section goes in its place in the template</span></div><div class="nbed"></div><div class="acts"><button type="button" class="btn quiet nclr">Clear</button><button type="button" class="btn pri ncp">Copy</button></div></aside></div>`;
+   `</div><div class="rsz" data-r="mid" role="separator" aria-orientation="vertical" aria-label="Resize quick select column" tabindex="0" title="Drag to resize · double-click to reset"></div><aside class="notebox" aria-label="Note"><div class="nbhead"><h3>Note</h3><span class="muted small">Each section goes in its place in the template</span><button type="button" class="btn sm nfmt" aria-haspopup="true" title="Format the selection, or the whole note if nothing is selected">Format<span class="caret">▾</span></button></div><div class="nbed"></div><div class="acts"><button type="button" class="btn quiet nclr">Clear</button><button type="button" class="btn pri ncp">Copy</button></div></aside></div>`;
   const wrap=$('.notewrap',root);const cols=db.settings.cols||(db.settings.cols={});
   const applyCols=()=>{cols.side?wrap.style.setProperty('--sidew',cols.side+'px'):wrap.style.removeProperty('--sidew');cols.mid?wrap.style.setProperty('--midw',cols.mid+'px'):wrap.style.removeProperty('--midw');editors.forEach(e=>e.ta.isConnected&&e.autosize())};
   const clampCols=()=>{const W=wrap.clientWidth;if(cols.side)cols.side=Math.max(120,Math.min(360,cols.side));if(cols.mid)cols.mid=Math.max(320,Math.min(W-(cols.side||160)-44-400,cols.mid))};
@@ -890,6 +892,7 @@ function renderNote(){const view='note',root=$('#v-note'),T=curT(),cfg=T.section
   const io=new IntersectionObserver(es=>{for(const en of es)if(en.isIntersecting){const k=en.target.dataset.k;$$('.side a',root).forEach(a=>a.classList.toggle('on',a.dataset.to===k))}},{rootMargin:'-140px 0px -55% 0px'});
   const ne=NOTE[view]=Editor($('.nbed',root),{fixed:1,label:'Note',placeholder:'Click phrases and Add buttons, or type here. Dot shortcuts work too, e.g. .dsi then space.',onChange:v=>{draft.note[view]=v;saveDraft();relabel(view)}});
   ne.set(draft.note[view]||'');if(isSkeleton(ne.get())&&ne.get()!==skeleton(T)){ne.set(skeleton(T));draft.note[view]=ne.get();saveDraft()}
+  $('.nfmt',root).onclick=e=>formatNote(view,e.currentTarget);
   $('.ncp',root).onclick=async()=>{const t=ne.get().trim();if(!t)return toast('Nothing to copy yet');const ok=await copyText(t.replace(/\n{3,}/g,'\n\n'));toast(ok?'Copied note':'Copy failed — select the text and press Ctrl+C');if(ok)learn(t)};
   armed($('.nclr',root),()=>{[...Object.values(draft.mse||{}),...Object.values(draft.dx||{}),draft.id&&draft.id.ui,draft.imp&&draft.imp.ui].forEach(x=>{if(x)x.ins=''});ne.set(skeleton(curT()));draft.note[view]=ne.get();saveDraft();relabel(view)});
   cfg.forEach((s,n)=>{if(s.type==='cerner'||s.type==='text')return;const card=$(`[data-k="${s.k}"]`,root),body=$('.body',card);let api;io.observe(card);
@@ -1050,6 +1053,30 @@ function renderOptions(){const root=$('#v-options');const S=db.settings;
   $('#op-pron').onchange=e=>{S.pron=e.target.value;persist()};
   $('#op-theme').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.theme=b.dataset.v;persist();applyTheme();$$('#op-theme button').forEach(x=>x.classList.toggle('on',x===b))};
   armed($('#op-wipe'),()=>{try{localStorage.removeItem(LS);sessionStorage.removeItem(SS)}catch(e){}location.reload()})}
+
+/* ---------- text formatting ---------- */
+const ABBR=/(?:\b(?:Dr|Mr|Mrs|Ms|vs|St|approx|etc|e\.g|i\.e|Jr|Sr|No|b\.i\.d|t\.i\.d|p\.o)\.)$/i;
+const KEEPCAPS=['SI/HI','AH/VH','SI','HI','AH','VH','I/J','MSE','MHA','HCCFA','SDM','POA','LTC','ECT','EPS','NMS','PRN','PRNs','MoCA','MMSE','CAM','ECG','EEG','CT','MRI','TSH','CBC','UTI','COPD','CHF','CKD','AKI','HTN','DM','GMC','NCD','BPSD','MDD','GAD','PTSD','OCD','ADHD','ASD','BPD','ED','ICU','CTU','VGH','UBC','UBCH','STAT','PARIS','PTA','ADLs','IADLs','QTc','QID','TID','BID','HS','IM','IV','PO','SC','PHQ-9','GAD-7'];
+const restoreCaps=t=>KEEPCAPS.reduce((x,w)=>x.replace(new RegExp('(^|[^A-Za-z])'+w.replace(/[/\-]/g,'\\$&')+'(?![A-Za-z])','gi'),(m,a)=>a+w),t);
+const mostlyCaps=t=>{const L=t.replace(/[^A-Za-z]/g,'');return L.length>3&&L.replace(/[^A-Z]/g,'').length/L.length>.7};
+const FMT=[
+ ['join','Remove Line Breaks','Join all lines into one paragraph',t=>t.split(/\n+/).map(l=>l.trim()).filter(Boolean).join(' ')],
+ ['split','Add Line Breaks','Add break after each sentence',t=>t.replace(/([.!?])[ \t]+(?=\S)/g,(m,p,off,str)=>ABBR.test(str.slice(Math.max(0,off-8),off+1))?m:p+'\n')],
+ ['sentence','Sentence Case','Capitalize first letter of each sentence',t=>{if(mostlyCaps(t))t=restoreCaps(t.toLowerCase());return t.replace(/(^|[.!?]\s+|\n\s*)([a-z])/g,(m,a,b)=>a+b.toUpperCase())}],
+ ['title','Title Case','Capitalize first letter of each word',t=>{if(mostlyCaps(t))t=restoreCaps(t.toLowerCase());return t.replace(/(^|[\s(\[\/"-])([a-z])/g,(m,a,b)=>a+b.toUpperCase())}],
+ ['upper','UPPERCASE','Convert all text to uppercase',t=>t.toUpperCase()],
+ ['lower','lowercase','Convert all text to lowercase',t=>t.toLowerCase()],
+ ['bullets','Remove Bullets','Strip bullet point characters',t=>t.replace(/^([ \t]*)[•●○◦▪▫■□‣⁃∙·*–—+>-][ \t]+/gm,'$1')],
+ ['numbers','Remove Numbering','Strip numbered list prefixes',t=>t.replace(/^([ \t]*)(?:\(?\d{1,3}[.)]|\(?[a-zA-Z][.)]|\(?[ivxIVX]{1,5}[.)])[ \t]+/gm,'$1')],
+ ['trim','Trim Whitespace','Remove leading/trailing spaces per line',t=>t.split('\n').map(l=>l.trim()).join('\n')],
+ ['spaces','Remove Extra Spaces','Collapse multiple spaces into one',t=>t.replace(/(\S)[ \t]{2,}/g,'$1 ')],
+ ['empty','Remove Empty Lines','Delete blank lines between text',t=>t.split('\n').filter(l=>l.trim()).join('\n')],
+ ['double','Double Space Lines','Add blank line between each line',t=>t.split('\n').filter(l=>l.trim()).join('\n\n')]];
+function formatNote(view,btn){const ed=NOTE[view];if(!ed)return;const ta=ed.ta;const a=ta.selectionStart,b=ta.selectionEnd;
+  openMenu(btn,FMT.map(([k,l,d])=>({label:l,desc:d,value:k})),{wide:1},k=>{const f=FMT.find(x=>x[0]===k);if(!f)return;closeStem();
+    const sel=b>a,v=ta.value,start=sel?a:0,end=sel?b:v.length,src=v.slice(start,end),out=f[3](src);
+    if(out===src)return toast('Nothing to change');
+    insertAt(ed,start,end,out);ta.setSelectionRange(start,start+out.length);ed.paint();toast(`${f[1]} applied to ${sel?'the selection':'the whole note'} · Ctrl+Z to undo`)})}
 
 const MQ=matchMedia('(prefers-color-scheme: dark)');
 const effDark=()=>db.settings.theme==='dark'||(db.settings.theme!=='light'&&MQ.matches);
