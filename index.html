@@ -158,7 +158,13 @@ code{font-size:13px;background:var(--zone);padding:1px 5px;border-radius:4px;ove
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 footer{text-align:center;color:var(--mut);font-size:13px;padding:10px 0 28px}
 .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
-.side{display:none}.rsz{display:none}
+.side{display:none}.rsz{display:none}.sidetog{display:none;place-items:center;width:34px;height:34px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--mut);cursor:pointer;margin:0 0 10px auto}.sidetog:hover{color:var(--acc);border-color:var(--acc)}.notewrap.sidecol .sidetog{margin:0}
+.notecol{max-width:1180px;width:100%;margin:0 auto}
+.secbox .ed textarea{min-height:120px;font-size:15.5px}
+.sacts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.sacts .sp{flex:1}
+.addt[aria-expanded=true]{background:var(--zone);border-color:var(--acc);color:var(--acc)}
+.addp{margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--zone)}.addp[hidden]{display:none}
+.addp .chip{background:var(--field)}.addp .chip.on{background:var(--on)}
 .notewrap{display:flex;flex-direction:column;gap:14px}
 .notebox{border:1px solid var(--line);border-radius:12px;padding:12px 14px 14px;background:var(--bg)}
 .nbhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}.nbhead .nfmt{margin-left:auto}
@@ -180,7 +186,10 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:10px 0 28px}
  .side a:hover{background:var(--zone)}
  .side a.on{background:var(--zone);border-left-color:var(--acc);font-weight:600}
  .notecol>.jump{display:none}
- .notewrap{grid-template-columns:var(--sidew,160px) 22px var(--midw,460px) 22px minmax(400px,1fr)}
+ .notewrap{grid-template-columns:200px minmax(0,1fr);gap:24px}
+ .notewrap.sidecol{grid-template-columns:44px minmax(0,1fr)}
+ .notewrap.sidecol .side>:not(.sidetog){display:none}
+ .sidetog{display:grid}
  main.full{max-width:none;padding-left:16px;padding-right:20px}
  .rsz{display:block;align-self:stretch;cursor:col-resize;position:relative;touch-action:none}
  .rsz::after{content:'';position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;border-radius:2px;background:transparent;transition:background .15s}
@@ -448,9 +457,9 @@ db.settings=Object.assign({predict:true,maxWords:6,learn:true,headings:true,addH
 if(!db.settings.learnTyped){db.settings.learn=true;db.settings.learnTyped=true}
 db.training=db.training||'';db.myWords=db.myWords||'';db.learned=db.learned||'';db.msePresets=db.msePresets||{};db.dxUsed=db.dxUsed||{};
 let persistT;const persist=()=>{clearTimeout(persistT);persistT=setTimeout(()=>store.set(LS,db,localStorage),250)};
-const newDraft=()=>({pt:{pron:db.settings.pron,age:'',sex:'female',open:''},ed:{},mse:{},dx:{},id:{},imp:{},note:{note:''}});
+const newDraft=()=>({pt:{pron:db.settings.pron,age:'',sex:'female',open:''},ed:{},mse:{},dx:{},id:{},imp:{},note:{note:''},sec:{}});
 let draft=store.get(SS,sessionStorage)||store.get('notedesk.draft.v1',sessionStorage);if(!draft||!draft.pt)draft=newDraft();
-if(!draft.note)draft.note={};
+if(!draft.note)draft.note={};if(!draft.sec)draft.sec={};
 if(draft.note.note==null)draft.note.note=[draft.note.progress,draft.note.consult].filter(x=>x&&x.trim()).join('\n\n');
 draft.mse=draft.mse||{};draft.dx=draft.dx||{};
 if(!draft.mse.mse&&(draft.mse['p.mse']||draft.mse['c.mse']))draft.mse.mse=draft.mse['p.mse']||draft.mse['c.mse'];
@@ -615,8 +624,14 @@ addEventListener('resize',()=>{editors.forEach(e=>e.ta.isConnected&&e.autosize()
 
 /* ---------- generic output box for builders ---------- */
 const builders=[];
-let curHeading='',curIndex=null;const NOTE={};const chipBars=[];const outBoxes=[];let relT;
-const relabel=view=>{clearTimeout(relT);relT=setTimeout(()=>outBoxes.forEach(o=>o.host.isConnected&&viewOf(o.host)===view&&o.regen()),300)};
+let curHeading='',curIndex=null;const SEC={};
+function boxPut(ed,text,old,silent){const v=ed.get();if(old){const i=v.indexOf(old);if(i>=0){insertAt(ed,i,i+old.length,text,silent);return i}}
+  if(!v.trim()){insertAt(ed,0,v.length,text,silent);return 0}const pre=v.endsWith('\n')?'':'\n';insertAt(ed,v.length,v.length,pre+text,silent);return v.length+pre.length}
+function assembleNote(){const T=curT();const chunks=[];let cur=null;
+  for(const x of T.sections){if(x.type==='cerner')continue;if(x.type==='text'||!cur){cur={parts:[],secs:0,filled:0};chunks.push(cur)}
+    if(x.type==='text'){cur.parts.push(x.text||'');continue}cur.secs++;const v=(draft.sec[x.h]||'').replace(/\s+$/,'');if(v.trim()){cur.filled++;cur.parts.push(v)}}
+  return chunks.filter(c=>!c.secs||c.filled).map(c=>c.parts.join('\n')).join('\n').replace(/\n{3,}/g,'\n\n').trim()}const NOTE={};const chipBars=[];const outBoxes=[];let relT;
+const relabel=()=>{clearTimeout(relT);relT=setTimeout(()=>outBoxes.forEach(o=>o.host.isConnected&&o.regen()),300)};
 const viewOf=el=>'note';
 const fixedLines=x=>(x.text||'').split('\n').map(l=>l.trim()).filter(Boolean);
 function skeleton(T,ph){return T.sections.filter(x=>x.type!=='cerner').map(x=>x.type==='text'?(x.text||''):(ph?`[${x.h}]`:'')).join('\n')}
@@ -644,7 +659,7 @@ function ChipBar(host,sections,n){const el=document.createElement('div');el.clas
       if(!g){h+=`<button type="button" class="chip" data-id="${esc(e.id)}" title="${esc((e.trigger?'.'+e.trigger+' — ':'')+fill(e.body).slice(0,200))}">${esc(e.title)}</button>`;continue}
       if(seen.has(g))continue;seen.add(g);h+=`<button type="button" class="chip grpc" data-grp="${esc(g)}" aria-haspopup="true">${esc(g)}<span class="caret">▾</span></button>`}
     el.innerHTML=h||'<span class="muted small">Pin phrases to this section in the Library to get buttons here.</span>'}};
-  const insert=ent=>{const ed=NOTE[viewOf(el)];if(!ent||!ed)return;choosePicks(fill(ent.body)).then(text=>{const st=sectionInsert(ed,n,text);const ta=ed.ta,j=ta.value.indexOf('***',st);if(j>=0&&j<st+text.length){closeStem();ta.focus();ta.setSelectionRange(j,j+3)}else if(stemPop.hidden){ta.focus();const e2=st+text.length;ta.setSelectionRange(e2,e2)}ed.paint()})};
+  const insert=ent=>{const ed=SEC[n];if(!ent||!ed)return;choosePicks(fill(ent.body)).then(text=>{const st=caretInsert(ed,text);const ta=ed.ta,j=ta.value.indexOf('***',st);if(j>=0&&j<st+text.length){closeStem();ta.focus();ta.setSelectionRange(j,j+3)}else if(stemPop.hidden){ta.focus();const e2=st+text.length;ta.setSelectionRange(e2,e2)}ed.paint()})};
   el.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;
     if(b.dataset.grp){const list=db.library.filter(x=>x.pinned&&sections.includes(x.section)&&(x.group||'').trim()===b.dataset.grp);
       return openMenu(b,list.map(x=>({label:x.title,value:x.id,title:fill(x.body).slice(0,200)})),{keep:1},id=>insert(db.library.find(x=>x.id===id)))}
@@ -652,23 +667,23 @@ function ChipBar(host,sections,n){const el=document.createElement('div');el.clas
   c.render();chipBars.push(c);return c}
 const refreshChips=()=>{editors.forEach(e=>e.renderChips());chipBars.forEach(c=>c.render())};
 function OutBox(host,st,gen,label='Section',auto=false){label=curHeading||label;const secN=curIndex;
-  const prev=document.createElement('div');prev.className='prev';prev.setAttribute('aria-label',label+' preview');host.appendChild(prev);
+  const prev=document.createElement('div');prev.className='prev';prev.setAttribute('aria-label',label+' preview');host.appendChild(prev);prev.hidden=auto;
   const acts=document.createElement('div');acts.className='acts';acts.innerHTML=`${auto?'<span class="muted small autonote" style="margin-right:auto"></span>':''}<button type="button" class="btn quiet rst">Reset</button><button type="button" class="btn pri addn">Add to note</button>`;host.appendChild(acts);
   const btn=$('.addn',acts),an=$('.autonote',acts);
   const block=()=>gen().trim();
-  const inNoteNow=()=>{const ed=NOTE[viewOf(host)];return !!(st.ins&&ed&&ed.get().includes(st.ins))};
+  const inNoteNow=()=>{const ed=SEC[secN];return !!(st.ins&&ed&&ed.get().includes(st.ins))};
   const label2=()=>{const t=gen();prev.textContent=t||'Choose options above. A preview appears here.';prev.classList.toggle('empty',!t);
     const here=inNoteNow(),lost=!!st.ins&&!here;
-    btn.textContent=lost?'Put back in note':'Add to note';btn.hidden=auto&&!lost;
-    if(an)an.textContent=lost?'Edited by hand in the note, so it no longer updates by itself.':'Goes into the note automatically.';saveDraft()};
+    btn.textContent=lost?'Put back':'Add';btn.hidden=auto&&!lost;
+    if(an)an.textContent=lost?'Edited by hand above, so it no longer updates by itself.':'Fills the box above as you choose.';saveDraft()};
   let syncT;
-  const sync=(refresh)=>{const ed=NOTE[viewOf(host)];if(!ed)return;const t=block(),here=inNoteNow();
+  const sync=(refresh)=>{const ed=SEC[secN];if(!ed)return;const t=block(),here=inNoteNow();
     if(st.ins&&!here)return label2();if(refresh&&!here)return label2();
     if(!t){if(here){const v=ed.get(),i=v.indexOf(st.ins);let a=i,b=i+st.ins.length;if(v[b]==='\n')b++;insertAt(ed,a,b,'',true)}st.ins='';return label2()}
     if(t===st.ins)return label2();
-    sectionInsert(ed,secN,t,here?st.ins:null,true);st.ins=t;label2()};
-  btn.onclick=()=>{const t=block();if(!t)return toast('Nothing to add yet');const view=viewOf(host);addToNote(view,t,inNoteNow()?st.ins:null,secN);st.ins=t;label2();toast(label+' put back in the note')};
-  label2();outBoxes.push({host,regen:label2});
+    boxPut(ed,t,here?st.ins:null,true);st.ins=t;label2()};
+  btn.onclick=()=>{const t=block();if(!t)return toast('Nothing to add yet');boxPut(SEC[secN],t,inNoteNow()?st.ins:null);st.ins=t;label2();toast(label+' put back')};
+  label2();outBoxes.push({host,regen:label2,st,secN});
   return{regen:(m)=>{label2();if(auto){clearTimeout(syncT);syncT=setTimeout(()=>sync(m==='refresh'),200)}},get:()=>gen(),rst:$('.rst',acts)}}
 const SECTION_H={};
 
@@ -736,7 +751,7 @@ function openMenu(btn,items,o,done){if(stemAnchor===btn&&!stemPop.hidden)return 
 function openStem(btn,x,cur,done){const typedVal=cur&&!x.opts.includes(cur)?cap(cur):'';
   openMenu(btn,x.opts.map(o=>({label:cap(fill(o)),value:o,on:o===cur})),{typed:{placeholder:x.pre?cap(x.pre)+' …':'Type your own',value:typedVal},remove:!!cur},(v,typed)=>{
     if(typed&&x.pre&&!v.toLowerCase().startsWith(x.pre))v=x.pre+' '+v;if(typed)v=v.charAt(0).toLowerCase()+v.slice(1);done(v,typed)})}
-document.addEventListener('click',e=>{if(!stemPop.hidden&&!e.target.closest('#stempop')&&!e.target.closest('.chip.stem,.chip.grpc,.nfmt'))closeStem()});
+document.addEventListener('click',e=>{if(!stemPop.hidden&&!e.target.closest('#stempop')&&!e.target.closest('.chip.stem,.chip.grpc,.nfmt,.sfmt'))closeStem()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!stemPop.hidden){const a=stemAnchor;closeStem();if(a)a.focus()}});
 addEventListener('resize',closeStem);
 function MseBuilder(host,id,outHost){
@@ -864,25 +879,15 @@ const allT=()=>[...PRESET_T,...db.templates];
 const curT=()=>allT().find(t=>t.id===db.settings.template)||PRESET_T[0];
 const BKEY={mse:'mse',dxsum:'impdx',dxlist:'dx',idinfo:'id',impara:'imp'};
 const colSet=()=>new Set(db.settings.collapsed||[]);
+const openSet=()=>new Set(db.settings.openAdd||[]);
 function renderNote(){const view='note',root=$('#v-note'),T=curT(),cfg=T.sections.map((x,n)=>({...x,k:'s'+n}));
   const opts=allT().map(t=>`<option value="${esc(t.id)}"${t.id===T.id?' selected':''}>${esc(t.name)}</option>`).join('');
   const links=cfg.filter(x=>x.type!=='cerner'&&x.type!=='text').map(s=>`<a href="#note" data-to="${s.k}">${esc(s.h)}</a>`).join('');
-  root.innerHTML=`<div class="notewrap"><nav class="side" aria-label="Sections"><div class="tsel"><span class="sidecap" style="padding:0">Template</span><select class="tpick" aria-label="Template">${opts}</select><a href="#templates">Edit templates</a></div>${links}<div class="colall"><button type="button" class="link small" data-c="1">Collapse all</button><button type="button" class="link small" data-c="0">Expand all</button></div></nav><div class="rsz" data-r="side" role="separator" aria-orientation="vertical" aria-label="Resize section list" tabindex="0" title="Drag to resize · double-click to reset"></div><div class="notecol"><div class="tmpl-top"><span class="muted small">Template</span><select class="tpick" aria-label="Template">${opts}</select><a class="small" href="#templates">Edit</a></div><nav class="jump scroll" aria-label="Sections">${links}</nav>`+
-   cfg.map(s=>s.type==='text'?'':s.type==='cerner'?`<div class="cerner">${esc(s.h)}</div>`:`<section class="card${colSet().has(s.h)?' collapsed':''}" data-k="${s.k}" data-h="${esc(s.h)}"><header class="tog" role="button" tabindex="0" aria-expanded="${!colSet().has(s.h)}"><h3>${esc(s.h)}</h3><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></header><div class="body"></div></section>`).join('')+
-   `</div><div class="rsz" data-r="mid" role="separator" aria-orientation="vertical" aria-label="Resize quick select column" tabindex="0" title="Drag to resize · double-click to reset"></div><aside class="notebox" aria-label="Note"><div class="nbhead"><h3>Note</h3><span class="muted small">Each section goes in its place in the template</span><button type="button" class="btn sm nfmt" aria-haspopup="true" title="Format the selection, or the whole note if nothing is selected">Format<span class="caret">▾</span></button></div><div class="nbed"></div><div class="acts"><button type="button" class="btn quiet nclr">Clear</button><button type="button" class="btn pri ncp">Copy</button></div></aside></div>`;
-  const wrap=$('.notewrap',root);const cols=db.settings.cols||(db.settings.cols={});
-  const applyCols=()=>{cols.side?wrap.style.setProperty('--sidew',cols.side+'px'):wrap.style.removeProperty('--sidew');cols.mid?wrap.style.setProperty('--midw',cols.mid+'px'):wrap.style.removeProperty('--midw');editors.forEach(e=>e.ta.isConnected&&e.autosize())};
-  const clampCols=()=>{const W=wrap.clientWidth;if(cols.side)cols.side=Math.max(120,Math.min(360,cols.side));if(cols.mid)cols.mid=Math.max(320,Math.min(W-(cols.side||160)-44-400,cols.mid))};
-  applyCols();
-  $$('.rsz',root).forEach(h=>{const which=h.dataset.r;
-    h.addEventListener('pointerdown',e=>{e.preventDefault();h.setPointerCapture(e.pointerId);h.classList.add('drag');document.body.classList.add('resizing');
-      const r=wrap.getBoundingClientRect();
-      const mv=ev=>{if(which==='side')cols.side=Math.round(ev.clientX-r.left-11);else cols.mid=Math.round(ev.clientX-r.left-(cols.side||160)-22-11);clampCols();applyCols()};
-      const up=()=>{h.classList.remove('drag');document.body.classList.remove('resizing');h.removeEventListener('pointermove',mv);h.removeEventListener('pointerup',up);h.removeEventListener('pointercancel',up);persist()};
-      h.addEventListener('pointermove',mv);h.addEventListener('pointerup',up);h.addEventListener('pointercancel',up)});
-    h.addEventListener('dblclick',()=>{delete cols[which];applyCols();persist()});
-    h.addEventListener('keydown',e=>{if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;e.preventDefault();const d=(e.key==='ArrowRight'?1:-1)*24;
-      if(which==='side')cols.side=(cols.side||$('.side',root).getBoundingClientRect().width)+d;else cols.mid=(cols.mid||$('.notecol',root).getBoundingClientRect().width)+d;clampCols();applyCols();persist()})});
+  const sc=!!db.settings.sideCollapsed,OS=openSet();
+  root.innerHTML=`<div class="notewrap${sc?' sidecol':''}"><nav class="side" aria-label="Sections"><button type="button" class="sidetog" aria-label="${sc?'Expand':'Collapse'} sidebar" aria-expanded="${!sc}" title="${sc?'Expand':'Collapse'} sidebar">${sc?'»':'«'}</button><div class="tsel"><span class="sidecap" style="padding:0">Template</span><select class="tpick" aria-label="Template">${opts}</select><a href="#templates">Edit templates</a></div>${links}<div class="colall"><button type="button" class="link small" data-c="1">Collapse all</button><button type="button" class="link small" data-c="0">Expand all</button></div></nav><div class="notecol"><div class="tmpl-top"><span class="muted small">Template</span><select class="tpick" aria-label="Template">${opts}</select><a class="small" href="#templates">Edit</a></div><nav class="jump scroll" aria-label="Sections">${links}</nav>`+
+   cfg.map(s=>s.type==='text'?'':s.type==='cerner'?`<div class="cerner">${esc(s.h)}</div>`:`<section class="card${colSet().has(s.h)?' collapsed':''}" data-k="${s.k}" data-h="${esc(s.h)}"><header class="tog" role="button" tabindex="0" aria-expanded="${!colSet().has(s.h)}"><h3>${esc(s.h)}</h3><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></header><div class="body"><div class="secbox"></div><div class="sacts"><button type="button" class="btn addt" aria-expanded="${OS.has(s.h)}">Add<span class="caret">${OS.has(s.h)?'▴':'▾'}</span></button><button type="button" class="btn sfmt" aria-haspopup="true" title="Format the selection, or this whole section">Format<span class="caret">▾</span></button><span class="sp"></span><button type="button" class="btn quiet sclr">Clear</button><button type="button" class="btn pri scp">Copy</button></div><div class="addp"${OS.has(s.h)?'':' hidden'}></div></div></section>`).join('')+`</div></div>`;
+  const wrap=$('.notewrap',root);
+  $('.sidetog',root).onclick=()=>{db.settings.sideCollapsed=!db.settings.sideCollapsed;persist();const c=db.settings.sideCollapsed,b=$('.sidetog',root);wrap.classList.toggle('sidecol',c);b.textContent=c?'»':'«';b.setAttribute('aria-expanded',!c);b.setAttribute('aria-label',(c?'Expand':'Collapse')+' sidebar');b.title=b.getAttribute('aria-label');requestAnimationFrame(()=>editors.forEach(e=>e.ta.isConnected&&e.autosize()))};
   $$('.tpick',root).forEach(sel=>sel.onchange=()=>{db.settings.template=sel.value;persist();renderNotes()});
   const setCol=(card,c)=>{card.classList.toggle('collapsed',c);$('.tog',card).setAttribute('aria-expanded',!c);const S=colSet();c?S.add(card.dataset.h):S.delete(card.dataset.h);db.settings.collapsed=[...S];persist();if(!c)requestAnimationFrame(()=>editors.forEach(e=>e.ta.isConnected&&e.autosize()))};
   $$('.card .tog',root).forEach(h=>{const card=h.closest('.card');h.onclick=()=>setCol(card,!card.classList.contains('collapsed'));h.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();h.click()}}});
@@ -890,19 +895,22 @@ function renderNote(){const view='note',root=$('#v-note'),T=curT(),cfg=T.section
   const go=k=>{const c=$(`.card[data-k="${k}"]`,root);if(c.classList.contains('collapsed'))setCol(c,false);c.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
   $$('.jump a,.side a[data-to]',root).forEach(a=>a.onclick=e=>{e.preventDefault();go(a.dataset.to)});
   const io=new IntersectionObserver(es=>{for(const en of es)if(en.isIntersecting){const k=en.target.dataset.k;$$('.side a',root).forEach(a=>a.classList.toggle('on',a.dataset.to===k))}},{rootMargin:'-140px 0px -55% 0px'});
-  const ne=NOTE[view]=Editor($('.nbed',root),{fixed:1,label:'Note',placeholder:'Click phrases and Add buttons, or type here. Dot shortcuts work too, e.g. .dsi then space.',onChange:v=>{draft.note[view]=v;saveDraft();relabel(view)}});
-  ne.set(draft.note[view]||'');if(isSkeleton(ne.get())&&ne.get()!==skeleton(T)){ne.set(skeleton(T));draft.note[view]=ne.get();saveDraft()}
-  $('.nfmt',root).onclick=e=>formatNote(view,e.currentTarget);
-  $('.ncp',root).onclick=async()=>{const t=ne.get().trim();if(!t)return toast('Nothing to copy yet');const ok=await copyText(t.replace(/\n{3,}/g,'\n\n'));toast(ok?'Copied note':'Copy failed — select the text and press Ctrl+C');if(ok)learn(t)};
-  armed($('.nclr',root),()=>{[...Object.values(draft.mse||{}),...Object.values(draft.dx||{}),draft.id&&draft.id.ui,draft.imp&&draft.imp.ui].forEach(x=>{if(x)x.ins=''});ne.set(skeleton(curT()));draft.note[view]=ne.get();saveDraft();relabel(view)});
-  cfg.forEach((s,n)=>{if(s.type==='cerner'||s.type==='text')return;const card=$(`[data-k="${s.k}"]`,root),body=$('.body',card);let api;io.observe(card);
-    if(s.type==='phrases'){ChipBar(body,s.chips||[],n);return}
-    curHeading=s.h;curIndex=n;
-    if(s.type==='mse')api=MseBuilder(body,'mse');
-    else if(s.type==='dxsum')api=DxBuilder(body,'impdx',{summary:true});
-    else if(s.type==='dxlist')api=DxBuilder(body,'dx',{});
-    else if(s.type==='idinfo')api=IdBuilder(body,'id');
-    else if(s.type==='impara')api=ImpBuilder(body,'imp','mse');
+  for(const k in SEC)delete SEC[k];
+  cfg.forEach((s,n)=>{if(s.type==='cerner'||s.type==='text')return;const card=$(`[data-k="${s.k}"]`,root),panel=$('.addp',card);io.observe(card);
+    const ed=SEC[n]=Editor($('.secbox',card),{label:s.h,placeholder:s.type==='phrases'?'Type here, use .shortcuts, or press Add for phrases':'Type here, or press Add to build this section',onChange:v=>{draft.sec[s.h]=v;saveDraft();relabel()}});
+    ed.set(draft.sec[s.h]||'');
+    const addBtn=$('.addt',card);
+    addBtn.onclick=()=>{const open=panel.hidden;panel.hidden=!open;addBtn.setAttribute('aria-expanded',open);$('.caret',addBtn).textContent=open?'▴':'▾';const S=openSet();open?S.add(s.h):S.delete(s.h);db.settings.openAdd=[...S];persist()};
+    $('.sfmt',card).onclick=e=>formatNote(ed,e.currentTarget);
+    $('.scp',card).onclick=async()=>{const t=ed.get().trim();if(!t)return toast('Nothing to copy yet');const ok=await copyText(t.replace(/\n{3,}/g,'\n\n'));toast(ok?`Copied ${s.h}`:'Copy failed — select the text and press Ctrl+C');if(ok)learn(t)};
+    armed($('.sclr',card),()=>{ed.set('');draft.sec[s.h]='';saveDraft();outBoxes.filter(o=>o.secN===n).forEach(o=>{o.st.ins='';o.regen()})});
+    if(s.type==='phrases'){ChipBar(panel,s.chips||[],n);return}
+    let api;curHeading=s.h;curIndex=n;
+    if(s.type==='mse')api=MseBuilder(panel,'mse');
+    else if(s.type==='dxsum')api=DxBuilder(panel,'impdx',{summary:true});
+    else if(s.type==='dxlist')api=DxBuilder(panel,'dx',{});
+    else if(s.type==='idinfo')api=IdBuilder(panel,'id');
+    else if(s.type==='impara')api=ImpBuilder(panel,'imp','mse');
     curHeading='';curIndex=null;
     if(api){api.view=view;if(api.rst)armed(api.rst,()=>api.clear())}})}
 function renderNotes(){builders.length=0;chipBars.length=0;outBoxes.length=0;for(let i=editors.length-1;i>=0;i--)if(!editors[i].ta.isConnected||editors[i].ta.closest('#v-note'))editors.splice(i,1);
@@ -942,7 +950,7 @@ function syncPt(){$$('#pron button').forEach(b=>b.classList.toggle('on',b.datase
 const ptChanged=()=>{saveDraft();makeLists();builders.forEach(b=>b.refresh&&b.refresh());refreshChips();editors.forEach(e=>{if(document.activeElement===e.ta)e.paint()})};
 $('#pron').onclick=e=>{const b=e.target.closest('button');if(!b)return;draft.pt.pron=b.dataset.v;const sx=draft.pt.sex;if(sx==='female'&&b.dataset.v==='he')draft.pt.sex='male';else if(sx==='male'&&b.dataset.v==='she')draft.pt.sex='female';syncPt();ptChanged()};
 ['age','sex','open'].forEach(k=>$('#'+k).addEventListener('input',e=>{draft.pt[k]=e.target.value;ptChanged()}));
-$('#copyall').onclick=async()=>{const t=(NOTE.note?NOTE.note.get():'').trim();if(!t||isSkeleton(t))return toast('Nothing to copy yet');const ok=await copyText(t.replace(/\n{3,}/g,'\n\n'));toast(ok?'Copied note':'Copy failed');if(ok)learn(t)};
+$('#copyall').onclick=async()=>{const t=assembleNote();if(!t)return toast('Nothing to copy yet');const ok=await copyText(t);toast(ok?'Copied whole note':'Copy failed');if(ok)learn(t)};
 armed($('#newpt'),()=>{draft=newDraft();try{sessionStorage.removeItem(SS)}catch(e){}renderNotes();toast('Cleared for a new patient')});
 
 /* ---------- library view ---------- */
@@ -1072,11 +1080,11 @@ const FMT=[
  ['spaces','Remove Extra Spaces','Collapse multiple spaces into one',t=>t.replace(/(\S)[ \t]{2,}/g,'$1 ')],
  ['empty','Remove Empty Lines','Delete blank lines between text',t=>t.split('\n').filter(l=>l.trim()).join('\n')],
  ['double','Double Space Lines','Add blank line between each line',t=>t.split('\n').filter(l=>l.trim()).join('\n\n')]];
-function formatNote(view,btn){const ed=NOTE[view];if(!ed)return;const ta=ed.ta;const a=ta.selectionStart,b=ta.selectionEnd;
+function formatNote(ed,btn){if(!ed)return;const ta=ed.ta;const a=ta.selectionStart,b=ta.selectionEnd;
   openMenu(btn,FMT.map(([k,l,d])=>({label:l,desc:d,value:k})),{wide:1},k=>{const f=FMT.find(x=>x[0]===k);if(!f)return;closeStem();
     const sel=b>a,v=ta.value,start=sel?a:0,end=sel?b:v.length,src=v.slice(start,end),out=f[3](src);
     if(out===src)return toast('Nothing to change');
-    insertAt(ed,start,end,out);ta.setSelectionRange(start,start+out.length);ed.paint();toast(`${f[1]} applied to ${sel?'the selection':'the whole note'} · Ctrl+Z to undo`)})}
+    insertAt(ed,start,end,out);ta.setSelectionRange(start,start+out.length);ed.paint();toast(`${f[1]} applied to ${sel?'the selection':'this section'} · Ctrl+Z to undo`)})}
 
 const MQ=matchMedia('(prefers-color-scheme: dark)');
 const effDark=()=>db.settings.theme==='dark'||(db.settings.theme!=='light'&&MQ.matches);
