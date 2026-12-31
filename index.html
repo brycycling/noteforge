@@ -178,7 +178,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:10px 0 28px}
 .addbox{display:flex;width:calc(100% - 26px);margin:2px 13px 20px;min-height:46px;justify-content:center;border:1.5px dashed color-mix(in srgb,var(--mut) 45%,transparent);border-radius:10px;background:transparent;color:var(--mut);font-weight:500}
 .addbox:hover,.addbox:focus-visible{border-color:var(--acc);color:var(--acc);background:transparent}
 .grip{height:12px;margin:2px 0 -2px;cursor:ns-resize;display:grid;place-items:center;touch-action:none;border-radius:6px}.grip::before{content:'';width:42px;height:4px;border-radius:3px;background:var(--line)}.grip:hover::before,.grip.drag::before{background:var(--acc)}
-.secbox .ed textarea{min-height:120px;font-size:15.5px}
+.secbox .ed textarea{min-height:120px}.secbox .ed textarea,.secbox .ed .mirror{font-size:15.5px}
 .sacts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.sacts .sp{flex:1}
 .addt[aria-expanded=true]{background:var(--zone);border-color:var(--acc);color:var(--acc)}
 .addp{margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--zone)}.addp[hidden]{display:none}
@@ -612,9 +612,12 @@ function Editor(host,o={}){
   if(o.chips){ed.chipsEl=document.createElement('div');ed.chipsEl.className='chips';(o.chipHost||host).appendChild(ed.chipsEl);
     ed.chipsEl.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const ent=db.library.find(x=>x.id===b.dataset.id);if(ent)insertEntry(ed,ent)})}
   const box=document.createElement('div');box.className='ed'+(o.one?' one':'')+(o.fixed?' fixed':'');
-  box.innerHTML=(o.fixed?'<div class="edin">':'')+'<div class="mirror" aria-hidden="true"></div><textarea spellcheck="true"></textarea>'+(o.fixed?'</div>':'');host.appendChild(box);ed.box=box;ed.fixed=!!o.fixed;
+  box.innerHTML=(o.fixed?'<div class="edin">':'')+'<div class="mirror" aria-hidden="true"></div><textarea spellcheck="true" autocomplete="off" autocorrect="off" autocapitalize="sentences" writingsuggestions="false" data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false"></textarea>'+(o.fixed?'</div>':'');host.appendChild(box);ed.box=box;ed.fixed=!!o.fixed;
   const ta=ed.ta=$('textarea',box);ed.mirror=$('.mirror',box);ta.placeholder=o.placeholder||'';if(o.label)ta.setAttribute('aria-label',o.label);
-  ed.autosize=()=>{if(!ta.offsetParent)return;ta.style.height='auto';ta.style.height=Math.max(ta.scrollHeight,ed.minH||0)+'px'};
+  const MK=['fontFamily','fontSize','fontWeight','fontStyle','lineHeight','letterSpacing','wordSpacing','textIndent','tabSize','paddingTop','paddingRight','paddingBottom','paddingLeft','fontVariantLigatures','fontFeatureSettings','textTransform'];
+  ed.syncMirror=()=>{const cs=getComputedStyle(ta);for(const k of MK)ed.mirror.style[k]=cs[k];ed.mirror.scrollTop=ta.scrollTop};
+  ta.addEventListener('focus',()=>ed.syncMirror());
+  ed.autosize=()=>{if(!ta.offsetParent)return;ta.style.height='auto';ta.style.height=Math.max(ta.scrollHeight,ed.minH||0)+'px';ed.syncMirror()};
   ed.paint=()=>{const v=ta.value,p=ta.selectionStart;let g='';
     if(db.settings.predict&&!ed.suppress&&document.activeElement===ta&&p===ta.selectionEnd&&!(pop.open&&pop.ed===ed)){const nx=v[p];if(nx===undefined||nx==='\n')g=Model.predict(v.slice(0,p))}
     ed.ghost=g;ed.mirror.innerHTML=esc(v.slice(0,p))+'<span class="mk">'+esc(g)+'</span>'+esc(v.slice(p))+'​';
