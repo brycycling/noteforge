@@ -180,6 +180,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:10px 0 28px}
 .grip{height:12px;margin:2px 0 -2px;cursor:ns-resize;display:grid;place-items:center;touch-action:none;border-radius:6px}.grip::before{content:'';width:42px;height:4px;border-radius:3px;background:var(--line)}.grip:hover::before,.grip.drag::before{background:var(--acc)}
 .secbox .ed textarea{min-height:120px}.secbox .ed textarea,.secbox .ed .mirror{font-size:15.5px}
 .sacts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.sacts .sp{flex:1}
+.ssave.hot{border-color:var(--acc);color:var(--acc)}
 .addt[aria-expanded=true]{background:var(--zone);border-color:var(--acc);color:var(--acc)}
 .addp{margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--zone)}.addp[hidden]{display:none}
 .addp .chip{background:var(--field)}.addp .chip.on{background:var(--on)}
@@ -935,6 +936,25 @@ function templateFromLayout(name){const S=[];boxes().forEach((b,i)=>{if(b.headin
   S.push({h:b.label,type:b.kind==='free'?'phrases':b.kind,chips:b.kind==='phrases'?[...b.chips]:b.kind==='free'?['General']:undefined})});
   return{id:'t'+uid(),name,sections:S}}
 function assembleNote(){return boxes().map(b=>{const t=(draft.btext[b.id]||'').replace(/\s+$/,'');if(!t.trim())return'';return b.heading?b.heading+'\n'+t:t}).filter(Boolean).join('\n\n').replace(/\n{3,}/g,'\n\n').trim()}
+function suggestTrigger(txt){const w=txt.toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(x=>x&&!['a','an','the','of','to','and','that','is','has','been','with','in','on','for'].includes(x));
+  let base=(w.slice(0,4).map(x=>x[0]).join('')||'p');if(base.length<3&&w[0])base=w[0].slice(0,4);let t=base,n=2;while(byTrigger(t))t=base+n++;return t}
+function savePhraseDialog(txt,section){const m=$('#modal');const title=txt.replace(/\s+/g,' ').split(' ').slice(0,6).join(' ').replace(/[.,;:]$/,'')+(txt.split(/\s+/).length>6?'…':'');
+  m.innerHTML=`<form class="dlg wide" role="dialog" aria-label="Save phrase to library"><h4>Save phrase to library</h4>
+   <label><span class="fl">Text</span><textarea class="sp-body" style="min-height:110px;font:15px/1.5 Inter,system-ui,sans-serif"></textarea></label>
+   <div class="fgrid"><label><span class="fl">Title</span><input class="sp-title"></label><label><span class="fl">Shortcut (after the dot)</span><input class="sp-trig" autocomplete="off"></label>
+   <label><span class="fl">Section</span><select class="sp-sec">${SECTIONS.map(x=>`<option${x===section?' selected':''}>${x}</option>`).join('')}</select></label><label><span class="fl">Group <span class="muted small">(optional)</span></span><input class="sp-grp" list="grplist" placeholder="none"></label></div>
+   <label class="check"><input type="checkbox" class="sp-pin" checked> Show as a button in that section</label>
+   <span class="fl sp-warn" style="color:var(--warn)"></span>
+   <p class="muted small" style="margin:0">Tip: replace parts that change with <code>***</code> to make a blank you can Tab to.</p>
+   <div class="row"><button type="button" class="btn quiet sp-x">Cancel</button><button class="btn pri">Save</button></div></form>`;
+  $('.sp-body',m).value=txt;$('.sp-title',m).value=title;$('.sp-trig',m).value=suggestTrigger(txt);m.hidden=false;$('.sp-title',m).select();
+  const trig=$('.sp-trig',m),warn=()=>{const d=trig.value&&byTrigger(trig.value);$('.sp-warn',m).textContent=d?`.${trig.value} is already used by “${d.title}”.`:''};
+  trig.oninput=()=>{const c=trig.value.replace(/^\./,'').replace(/[^\w-]/g,'');if(c!==trig.value)trig.value=c;warn()};warn();
+  const close=()=>{m.hidden=true;m.innerHTML='';m.onkeydown=null};
+  $('.sp-x',m).onclick=close;m.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();close()}};
+  $('form',m).onsubmit=e=>{e.preventDefault();const body=$('.sp-body',m).value;if(!body.trim())return toast('Add some text first');
+    const ent={id:uid(),trigger:trig.value,title:$('.sp-title',m).value.trim()||body.trim().slice(0,40),section:$('.sp-sec',m).value,group:$('.sp-grp',m).value.trim(),pinned:$('.sp-pin',m).checked,body};
+    db.library.unshift(ent);libChanged();makeLists();close();toast(`Saved “${ent.title}”${ent.trigger?` · type .${ent.trigger}`:''}`)}}
 const openSet=()=>new Set(db.settings.openAdd||[]);
 let outT;const updateOut=()=>{clearTimeout(outT);outT=setTimeout(()=>{const o=$('#v-note .outtext');if(o){const t=assembleNote();o.textContent=t||'Nothing yet. Text from every box appears here, in order, with its heading.';o.classList.toggle('empty',!t)}},120)};
 function renderNote(){const view='note',root=$('#v-note'),B=boxes(),T=curT();
@@ -950,7 +970,7 @@ function renderNote(){const view='note',root=$('#v-note'),B=boxes(),T=curT();
     <div class="colall" style="flex-direction:column;gap:6px"><button type="button" class="link small savet">Save layout as template</button><button type="button" class="link small resetl">Reset to one box</button></div></nav>
    <button type="button" class="vbar vl" aria-label="${sc?'Show':'Hide'} left sidebar" title="${sc?'Show':'Hide'} left sidebar" aria-expanded="${!sc}"><span class="arr">${sc?'›':'‹'}</span></button><div class="notecol"><div class="tmpl-top"><span class="muted small">Template</span>${loadUI}</div>
     ${B.map((b,i)=>`<section class="card box" data-k="${esc(b.id)}" data-id="${esc(b.id)}"><header class="bxh"><select class="bxtype" aria-label="Box type">${typeOpts(b)}</select><label class="bxhd"><span>Heading</span><input class="bxhin" value="${esc(b.heading)}" placeholder="none" aria-label="Heading in combined output"></label><span class="sp"></span><span class="rb"><button type="button" data-a="up" aria-label="Move up"${i?'':' disabled'}>↑</button><button type="button" data-a="dn" aria-label="Move down"${i<B.length-1?'':' disabled'}>↓</button><button type="button" data-a="rm" aria-label="Remove box"${B.length>1?'':' disabled'}>✕</button></span></header>
-      <div class="body"><div class="secbox"></div><div class="sacts">${b.kind==='free'?'':`<button type="button" class="btn addt" aria-expanded="${OS.has(b.id)}">Add<span class="caret">${OS.has(b.id)?'▴':'▾'}</span></button>`}<button type="button" class="btn sfmt" aria-haspopup="true">Format<span class="caret">▾</span></button><span class="sp"></span><button type="button" class="btn quiet sclr">Clear</button><button type="button" class="btn scp">Copy</button></div><div class="addp"${OS.has(b.id)&&b.kind!=='free'?'':' hidden'}></div></div></section>`).join('')}
+      <div class="body"><div class="secbox"></div><div class="sacts">${b.kind==='free'?'':`<button type="button" class="btn addt" aria-expanded="${OS.has(b.id)}">Add<span class="caret">${OS.has(b.id)?'▴':'▾'}</span></button>`}<button type="button" class="btn sfmt" aria-haspopup="true">Format<span class="caret">▾</span></button><button type="button" class="btn ssave" title="Highlight text in this box, then save it as a library phrase">Save phrase</button><span class="sp"></span><button type="button" class="btn quiet sclr">Clear</button><button type="button" class="btn scp">Copy</button></div><div class="addp"${OS.has(b.id)&&b.kind!=='free'?'':' hidden'}></div></div></section>`).join('')}
     <button type="button" class="btn addbox" aria-haspopup="true">+ Add box<span class="caret">▾</span></button></div><button type="button" class="vbar vr" aria-label="${oc?'Show':'Hide'} combined output" title="${oc?'Show':'Hide'} combined output" aria-expanded="${!oc}"><span class="arr">${oc?'‹':'›'}</span></button>
    <aside class="outbar" aria-label="Combined output">
     <div class="outin"><div class="nbhead"><h3>Combined output</h3><span class="muted small">All boxes, in order</span></div><pre class="outtext prev"></pre><div class="acts"><button type="button" class="btn pri ocp">Copy all</button></div></div></aside></div>`;
@@ -987,6 +1007,11 @@ function renderNote(){const view='note',root=$('#v-note'),B=boxes(),T=curT();
     const addBtn=$('.addt',card);
     if(addBtn)addBtn.onclick=()=>{const open=panel.hidden;panel.hidden=!open;addBtn.setAttribute('aria-expanded',open);$('.caret',addBtn).textContent=open?'▴':'▾';const S=openSet();open?S.add(b.id):S.delete(b.id);db.settings.openAdd=[...S];persist()};
     $('.sfmt',card).onclick=e=>formatNote(ed,e.currentTarget);
+    const sv=$('.ssave',card);const selOn=()=>sv.classList.toggle('hot',ed.ta.selectionEnd>ed.ta.selectionStart&&document.activeElement===ed.ta);
+    ['select','keyup','mouseup','blur','focus'].forEach(ev=>ed.ta.addEventListener(ev,()=>setTimeout(selOn,0)));
+    sv.addEventListener('mousedown',e=>e.preventDefault());
+    sv.onclick=()=>{const t=ed.ta,txt=t.value.slice(t.selectionStart,t.selectionEnd).trim();if(!txt){toast('Highlight the text you want to save first');t.focus();return}
+      savePhraseDialog(txt,b.kind==='phrases'&&b.chips&&b.chips[0]&&SECTIONS.includes(b.chips[0])?b.chips[0]:'General')};
     $('.scp',card).onclick=async()=>{const t=ed.get().trim();if(!t)return toast('Nothing to copy yet');const ok=await copyText(t.replace(/\n{3,}/g,'\n\n'));toast(ok?`Copied ${b.label}`:'Copy failed — select the text and press Ctrl+C');if(ok)learn(t)};
     armed($('.sclr',card),()=>{ed.set('');draft.btext[b.id]='';saveDraft();updateOut();outBoxes.filter(o=>o.secN===b.id).forEach(o=>{o.st.ins='';o.regen()})});
     if(b.kind==='free')return;
