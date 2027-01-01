@@ -188,7 +188,9 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:10px 0 28px}
 .notebox{border:1px solid var(--line);border-radius:12px;padding:12px 14px 14px;background:var(--bg)}
 .nbhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}.nbhead .nfmt{margin-left:auto}
 #stempop .mi.two{flex-direction:column;align-items:flex-start;justify-content:center;gap:0;padding:6px 12px;min-height:44px}#stempop .mi.two small{font-weight:400;color:var(--mut);font-size:12px}
-#stempop.wide{width:300px}.nbhead h3{font-size:17px}
+#stempop.wide{width:300px}
+#stempop .mi.sug{background:color-mix(in srgb,var(--acc) 9%,transparent);box-shadow:inset 3px 0 0 var(--acc)}
+.sugb{font:600 10.5px Inter,sans-serif;color:var(--acc);border:1px solid color-mix(in srgb,var(--acc) 45%,transparent);border-radius:999px;padding:0 6px;margin-left:6px;vertical-align:1px}.nbhead h3{font-size:17px}
 .ed.fixed{height:30vh;min-height:200px;overflow:auto}
 .edin{position:relative;min-height:100%}
 .ed.fixed textarea{min-height:100%}
@@ -770,7 +772,7 @@ const stemPop=document.createElement('div');stemPop.id='stempop';stemPop.hidden=
 let stemAnchor=null;
 function closeStem(){stemPop.hidden=true;if(stemAnchor){stemAnchor.setAttribute('aria-expanded','false');stemAnchor=null}}
 function openMenu(btn,items,o,done){if(stemAnchor===btn&&!stemPop.hidden)return closeStem();closeStem();stemAnchor=btn;btn.setAttribute('aria-expanded','true');
-  stemPop.classList.toggle('wide',!!o.wide);stemPop.innerHTML=items.map(it=>`<button type="button" class="mi${it.on?' on':''}${it.desc?' two':''}" data-v="${esc(it.value)}" role="menuitem"${it.title?` title="${esc(it.title)}"`:''}>${esc(it.label)}${it.desc?`<small>${esc(it.desc)}</small>`:''}</button>`).join('')+
+  stemPop.classList.toggle('wide',!!o.wide);stemPop.innerHTML=items.map(it=>`<button type="button" class="mi${it.on?' on':''}${it.desc?' two':''}${it.sug?' sug':''}" data-v="${esc(it.value)}" role="menuitem"${it.title?` title="${esc(it.title)}"`:''}><span>${esc(it.label)}${it.sug?' <span class="sugb">Suggested</span>':''}</span>${it.desc?`<small>${esc(it.desc)}</small>`:''}</button>`).join('')+
     (o.typed?`<div class="custrow"><input placeholder="${esc(o.typed.placeholder)}" aria-label="Type your own" value="${esc(o.typed.value||'')}"><button type="button" class="btn sm pri">Use</button></div>`:'')+(o.remove?'<button type="button" class="mi rm" data-rm="1">Remove</button>':'');
   stemPop.hidden=false;const r=btn.getBoundingClientRect(),pw=stemPop.offsetWidth;stemPop.style.left=Math.max(8,r.left+pw>innerWidth-8?r.right-pw:r.left)+scrollX+'px';stemPop.style.top=r.bottom+scrollY+6+'px';
   const inp=$('input',stemPop);const useTyped=()=>{const t=inp.value.trim();if(t)done(t,true)};
@@ -1192,8 +1194,24 @@ const FMT=[
  ['spaces','Remove Extra Spaces','Collapse multiple spaces into one',t=>t.replace(/(\S)[ \t]{2,}/g,'$1 ')],
  ['empty','Remove Empty Lines','Delete blank lines between text',t=>t.split('\n').filter(l=>l.trim()).join('\n')],
  ['double','Double Space Lines','Add blank line between each line',t=>t.split('\n').filter(l=>l.trim()).join('\n\n')]];
+function fmtSuggest(t){const S=new Set();if(!t||!t.trim())return S;
+  const lines=t.split('\n'),full=lines.filter(l=>l.trim()),blank=lines.length-full.length;
+  const sentEnds=(t.match(/[.!?](\s+|$)/g)||[]).length;
+  if(full.length>=2&&!/\n\s*\n/.test(t.trim()))S.add('join');
+  if(full.some(l=>(l.match(/[.!?][ \t]+\S/g)||[]).length>=1)&&(full.length===1||sentEnds/full.length>=2))S.add('split');
+  if(mostlyCaps(t)){S.add('lower');S.add('sentence')}
+  else if(/(^|[.!?]\s+|\n\s*)[a-z]/.test(t.trim()))S.add('sentence');
+  if(full.length===1&&t.trim().split(/\s+/).length<=8&&!sentEnds&&/^[a-z]/.test(t.trim()))S.add('title');
+  if(/^[ \t]*[•●○◦▪▫■□‣⁃∙·*–—+>-][ \t]+/m.test(t))S.add('bullets');
+  if(/^[ \t]*(?:\(?\d{1,3}[.)]|\(?[a-zA-Z][.)])[ \t]+/m.test(t))S.add('numbers');
+  if(lines.some(l=>l.trim()&&(/^[ \t]+/.test(l)||/[ \t]+$/.test(l))))S.add('trim');
+  if(/\S[ \t]{2,}\S/.test(t))S.add('spaces');
+  if(/\n[ \t]*\n[ \t]*\n/.test(t)||(blank>=2&&full.length>=2&&/\S\n[ \t]*\n\S/.test(t)&&!S.has('join')))S.add('empty');
+  if(S.has('bullets')||S.has('numbers'))S.delete('join');
+  return S}
 function formatNote(ed,btn){if(!ed)return;const ta=ed.ta;const a=ta.selectionStart,b=ta.selectionEnd;
-  openMenu(btn,FMT.map(([k,l,d])=>({label:l,desc:d,value:k})),{wide:1},k=>{const f=FMT.find(x=>x[0]===k);if(!f)return;closeStem();
+  const SG=fmtSuggest(b>a?ta.value.slice(a,b):ta.value);const items=FMT.map(([k,l,d])=>({label:l,desc:d,value:k,sug:SG.has(k)}));items.sort((x,y)=>y.sug-x.sug);
+  openMenu(btn,items,{wide:1},k=>{const f=FMT.find(x=>x[0]===k);if(!f)return;closeStem();
     const sel=b>a,v=ta.value,start=sel?a:0,end=sel?b:v.length,src=v.slice(start,end),out=f[3](src);
     if(out===src)return toast('Nothing to change');
     insertAt(ed,start,end,out);ta.setSelectionRange(start,start+out.length);ed.paint();toast(`${f[1]} applied to ${sel?'the selection':'this section'} · Ctrl+Z to undo`)})}
