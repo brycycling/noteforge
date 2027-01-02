@@ -238,6 +238,70 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:10px 0 28px}
 @media(max-width:820px){.libgrid,.grid2{grid-template-columns:1fr}.libedit{position:static}}
 @media(max-width:600px){.ptbar{position:static}.mline{grid-template-columns:1fr}.fgrid{grid-template-columns:1fr}
 .dxrow{grid-template-columns:1fr 1fr;padding:8px;border:1px solid var(--line);border-radius:9px}.dxrow [data-f=dx]{grid-column:1/-1;order:-1}.dxhead{display:none}#open{width:150px}}
+/* ===== Office-style theme (ui-office test branch) ===== */
+:root{--bg:light-dark(#f3f2f1,#1b1b1b);--zone:light-dark(#faf9f8,#262626);--ink:light-dark(#242424,#f0f0f0);--mut:light-dark(#616161,#adadad);
+--line:light-dark(#e0e0e0,#3d3d3d);--acc:light-dark(#0f6cbd,#479ef5);--on:light-dark(#0f6cbd,#2886de);--accink:#fff;--field:light-dark(#ffffff,#292929);
+--ghost:light-dark(#a0a0a0,#6e6e6e);--page:light-dark(#ffffff,#292929);--ribbon:light-dark(#ffffff,#292929);--title:light-dark(#185abd,#1f1f1f)}
+body,body *:not(code):not(kbd){font-family:"Segoe UI","Segoe UI Variable Text",-apple-system,BlinkMacSystemFont,system-ui,"Helvetica Neue",sans-serif!important}
+body{font-size:14px;background:var(--bg);padding-bottom:26px}
+h1,h2,h3,h4{font-weight:600}
+/* title bar + ribbon tabs */
+.top{background:var(--title);padding:0;gap:0;flex-wrap:wrap}
+.brand{padding:7px 14px;font-size:15px;font-weight:600}
+.logo{width:22px;height:22px;border-radius:5px;box-shadow:none}
+.menuwrap{margin-left:auto;margin-right:8px}.themebtn{width:32px;height:30px;border-radius:4px;border-color:transparent}
+.tabs{order:3;flex:1 0 100%;background:var(--ribbon);padding:0 8px;gap:0;border-bottom:1px solid var(--line)}
+.tabs a{color:var(--ink);opacity:1;padding:8px 12px 6px;font-size:14px;border-bottom:3px solid transparent;margin:0 2px}
+.tabs a:hover{background:var(--zone)}
+.tabs a.on{color:var(--acc);border-color:var(--acc);font-weight:600}
+.tabs a:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+/* ribbon */
+.ptbar{background:var(--ribbon);border-bottom:1px solid var(--line);padding:4px 10px 0;gap:0;align-items:stretch;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.rgroup{display:flex;flex-direction:column;padding:0 12px;border-right:1px solid var(--line)}
+.rgroup:first-child{padding-left:4px;flex:1;max-width:820px}.rgroup:last-child{border-right:0;margin-left:auto}
+.rrow{display:flex;align-items:center;gap:10px;min-height:38px;flex-wrap:wrap}
+.rlabel{font-size:11px;color:var(--mut);text-align:center;padding:1px 0 3px}
+.ptbar label{font-size:13px}.ptbar #copyall{margin-left:0}.ptbar #newpt{margin-left:0}
+.chrome{box-shadow:0 1px 3px rgba(0,0,0,.08)}
+/* controls: Fluent-like */
+input,select,textarea{border-radius:4px;border-color:var(--line);border-bottom-color:light-dark(#8a8a8a,#8a8a8a);font-size:14px}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none;border-bottom:2px solid var(--acc)}
+.btn{border-radius:4px;font-weight:600;font-size:13.5px;min-height:32px;padding:0 12px;border-color:light-dark(#d1d1d1,#555)}
+.btn:hover{background:light-dark(#f5f5f5,#333);border-color:light-dark(#c7c7c7,#666)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}.btn.pri:hover{background:light-dark(#115ea3,#62abf5)}
+.btn.quiet{border-color:transparent;font-weight:500}
+.btn.sm{min-height:28px;font-size:13px}
+.seg{border-radius:4px}.seg button{font-size:13px}.seg button.on{background:var(--acc)}
+.chip{border-radius:4px;font-size:13.5px;min-height:30px;padding:4px 10px;border-color:light-dark(#d1d1d1,#555)}
+.chip:hover{background:light-dark(#f5f5f5,#333)}.chip.on{background:light-dark(#ebf3fc,#0e3a66);color:light-dark(#0f548c,#cfe4fa);border-color:light-dark(#a9d3f2,#2886de)}
+.addp .chip{background:var(--field)}.addp .chip.on{background:light-dark(#ebf3fc,#0e3a66)}
+/* document canvas: boxes look like pages */
+main.full{padding:14px 8px 30px}
+.card{border:0;border-radius:4px;background:var(--page);box-shadow:0 1.6px 3.6px rgba(0,0,0,.13),0 .3px .9px rgba(0,0,0,.11);margin:0 0 14px}
+.bxh,.card>header{background:var(--page);border-bottom:1px solid var(--line);border-radius:4px 4px 0 0}
+.bxh .bxtype{font-weight:600;font-size:14px;border-radius:4px}
+.ed{border-radius:4px;border-color:var(--line)}.ed:focus-within{border-color:var(--line);box-shadow:inset 0 -2px 0 var(--acc)}
+.ed textarea,.ed .mirror{font-family:"Segoe UI","Segoe UI Variable Text",-apple-system,system-ui,sans-serif!important}
+.secbox .ed textarea,.secbox .ed .mirror{font-size:15px}
+.addp{background:var(--zone);border-radius:4px}
+.addbox{border-radius:4px}
+.outbar,.libedit,.liblist,.notebox{border-radius:4px;border:0;background:var(--page);box-shadow:0 1.6px 3.6px rgba(0,0,0,.13),0 .3px .9px rgba(0,0,0,.11)}
+.prev{border-radius:4px}
+.vbar::before{width:3px;margin-left:-1.5px}
+.vbar .arr{border-radius:4px;width:20px;height:24px}
+#stempop,.menu,#pop{border-radius:6px;border-color:var(--line);box-shadow:0 8px 16px rgba(0,0,0,.14),0 0 2px rgba(0,0,0,.12)}
+.mi{border-radius:4px;font-weight:400}
+.dlg{border-radius:8px}
+#toast{border-radius:4px}
+.side a{border-radius:4px}.side a.on{background:light-dark(#ebf3fc,#0e3a66);border-left-color:var(--acc)}
+.cerner{border-radius:4px}
+/* status bar */
+footer.status{position:fixed;left:0;right:0;bottom:0;height:24px;display:flex;align-items:center;gap:18px;padding:0 14px;background:var(--title);color:#fff;font-size:12px;z-index:30;text-align:left}
+footer.status .sp{flex:1}
+@media(max-width:600px){footer.status span:nth-child(4){display:none}}
+@media(min-width:1100px){.side,.outbar,.notebox{top:152px!important}.vbar{top:150px;height:calc(100vh - 182px)}.outbar .outtext{max-height:calc(100vh - 300px)}.card{scroll-margin-top:160px}}
+@media(max-width:820px){.ptbar{flex-direction:column;padding:4px 10px}.rgroup{border-right:0;padding:0;max-width:none!important}.rgroup+.rgroup{border-top:1px solid var(--line);margin-left:0}.rgroup:last-child .rrow{justify-content:flex-start}.rlabel{display:none}}
+
 </style>
 </head>
 <body>
@@ -254,12 +318,12 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:10px 0 28px}
     </div></div>
 </header>
 <div class="ptbar" id="ptbar">
-  <div class="seg sm" id="pron" role="group" aria-label="Pronouns"><button type="button" data-v="she">She</button><button type="button" data-v="he">He</button><button type="button" data-v="they">They</button></div>
+  <div class="rgroup"><div class="rrow"><div class="seg sm" id="pron" role="group" aria-label="Pronouns"><button type="button" data-v="she">She</button><button type="button" data-v="he">He</button><button type="button" data-v="they">They</button></div>
   <label>Age <input id="age" inputmode="numeric" autocomplete="off"></label>
   <label>Sex <input id="sex" list="sexlist" autocomplete="off"></label>
-  <label class="grow" title="Text placed before “is a … year old”. Leave blank if Cerner adds the name.">Opener <input id="open" placeholder="blank → “is a …”" autocomplete="off"></label>
-  <button type="button" class="btn sm" id="copyall">Copy note</button>
-  <button type="button" class="btn sm quiet" id="newpt">New patient</button>
+  <label class="grow" title="Text placed before “is a … year old”. Leave blank if Cerner adds the name.">Opener <input id="open" placeholder="blank → “is a …”" autocomplete="off"></label></div><div class="rlabel">Patient</div></div>
+  <div class="rgroup"><div class="rrow"><button type="button" class="btn sm" id="copyall">Copy note</button>
+  <button type="button" class="btn sm quiet" id="newpt">New patient</button></div><div class="rlabel">Note</div></div>
 </div>
 </div>
 <main>
@@ -269,7 +333,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:10px 0 28px}
   <div class="view" id="v-prediction"></div>
   <div class="view" id="v-options"></div>
 </main>
-<footer>Everything stays in this browser. Nothing is sent anywhere. · © Bryan Chow 2026</footer>
+<footer class="status"><span id="stWords">0 words</span><span id="stTpl"></span><span class="sp"></span><span>Stays in this browser</span><span>© Bryan Chow 2026</span></footer>
 <div id="pop" hidden role="listbox"></div>
 <button type="button" id="accept" hidden aria-label="Accept suggestion">Accept ›</button>
 <div id="modal" hidden></div>
@@ -958,7 +1022,7 @@ function savePhraseDialog(txt,section){const m=$('#modal');const title=txt.repla
     const ent={id:uid(),trigger:trig.value,title:$('.sp-title',m).value.trim()||body.trim().slice(0,40),section:$('.sp-sec',m).value,group:$('.sp-grp',m).value.trim(),pinned:$('.sp-pin',m).checked,body};
     db.library.unshift(ent);libChanged();makeLists();close();toast(`Saved “${ent.title}”${ent.trigger?` · type .${ent.trigger}`:''}`)}}
 const openSet=()=>new Set(db.settings.openAdd||[]);
-let outT;const updateOut=()=>{clearTimeout(outT);outT=setTimeout(()=>{const o=$('#v-note .outtext');if(o){const t=assembleNote();o.textContent=t||'Nothing yet. Text from every box appears here, in order, with its heading.';o.classList.toggle('empty',!t)}},120)};
+let outT;const updateOut=()=>{clearTimeout(outT);outT=setTimeout(()=>{{const t0=assembleNote(),w=t0?t0.split(/\s+/).filter(Boolean).length:0,sw=$('#stWords');if(sw)sw.textContent=w.toLocaleString()+(w===1?' word':' words');const st=$('#stTpl');if(st)st.textContent=boxes().length+(boxes().length===1?' box':' boxes')}const o=$('#v-note .outtext');if(o){const t=assembleNote();o.textContent=t||'Nothing yet. Text from every box appears here, in order, with its heading.';o.classList.toggle('empty',!t)}},120)};
 function renderNote(){const view='note',root=$('#v-note'),B=boxes(),T=curT();
   const opts=allT().map(t=>`<option value="${esc(t.id)}"${t.id===T.id?' selected':''}>${esc(t.name)}</option>`).join('');
   const sc=!!db.settings.sideCollapsed,oc=!!db.settings.outCollapsed,OS=openSet();
