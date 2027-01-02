@@ -287,8 +287,11 @@ main.full{padding:14px 8px 30px}
 .addbox{border-radius:4px}
 .outbar,.libedit,.liblist,.notebox{border-radius:4px;border:0;background:var(--page);box-shadow:0 1.6px 3.6px rgba(0,0,0,.13),0 .3px .9px rgba(0,0,0,.11)}
 .prev{border-radius:4px}
-.vbar::before{width:3px;margin-left:-1.5px}
-.vbar .arr{border-radius:4px;width:20px;height:24px}
+.vbar{width:16px;margin:0 2px;background:light-dark(#ebebeb,#2e2e2e);border:1px solid var(--line);border-radius:4px;transition:background .15s}
+.vbar::before{display:none}
+.vbar .arr{top:50%;left:50%;transform:translate(-50%,-50%);width:auto;height:auto;border:0;border-radius:0;background:none;font-size:14px;font-weight:600;color:var(--mut)}
+.vbar:hover,.vbar:focus-visible{background:light-dark(#dcdcdc,#3a3a3a);border-color:light-dark(#c7c7c7,#555)}.vbar:hover .arr,.vbar:focus-visible .arr{color:var(--acc)}
+.vbar:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 #stempop,.menu,#pop{border-radius:6px;border-color:var(--line);box-shadow:0 8px 16px rgba(0,0,0,.14),0 0 2px rgba(0,0,0,.12)}
 .mi{border-radius:4px;font-weight:400}
 .dlg{border-radius:8px}
